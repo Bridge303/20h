@@ -55,7 +55,7 @@ fun checkIfUserIsInTree(user : User, family_tree : FamilyTree) : Boolean {
 
 // Search for a user in database with given info and return the Object User itself
 fun searchForUserInDatabase(userID : Int) : User{
-    //pass
+    //Simpel voor kleine tests te runnen
     val user1 = User(
         "Name1",
         "username1",
@@ -73,8 +73,8 @@ fun childMakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
     var thisUsersFamilyTree = FamilyTree(
         family_first_child = user_making_the_tree,
         family_extra_childs = mutableListOf(),
-        family_tree_administrator = mutableListOf(),
-        family_tree_members = mutableListOf(),
+        family_tree_administrator_par = mutableListOf(),
+        family_tree_members_par = mutableListOf(),
         family_tree_name = "noname" // should be a request for a name 
     )
     return thisUsersFamilyTree

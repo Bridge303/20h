@@ -29,7 +29,7 @@ data class ParentData(
         if (user_owner_of_data in family_tree.family_tree_administrator){
             var temp_user = searchForUserInDatabase(userID)   
             var temp_user_name = temp_user.getUserUserName()
-            var temp_family_tree_name = family_tree.getFamilyTreeName()
+            var temp_family_tree_name = family_tree.family_tree_name
             family_tree.family_tree_members.add(searchForUserInDatabase(userID))
 
             println("The person $temp_user_name has been added to the members list of familytree : $temp_family_tree_name")
