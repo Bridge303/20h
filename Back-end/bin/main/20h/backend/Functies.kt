@@ -72,7 +72,7 @@ fun searchForUserInDatabase(userID : Int) : User{
 fun childMakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
     var thisUsersFamilyTree = FamilyTree(
         family_first_child = user_making_the_tree,
-        family_extra_childs = mutableListOf(),
+        family_extra_childs_par = mutableListOf(),
         family_tree_administrator_par = mutableListOf(),
         family_tree_members_par = mutableListOf(),
         family_tree_name = "noname" // should be a request for a name 
