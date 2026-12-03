@@ -5,10 +5,10 @@ import Functions.*
 
 data class ChildData(
             val user_owner_of_data : User, 
-            val emergency_contacts : MutableList<User> = mutableListOf(),
-            val child_familys : MutableList<FamilyTree> = mutableListOf(),
-            val other_child_family_trees : MutableList<FamilyTree> = mutableListOf(),
-            val latest_locations_list : MutableList<Location> = mutableListOf()
+            var emergency_contacts : MutableList<User> = mutableListOf(),
+            var child_familys : MutableList<FamilyTree> = mutableListOf(),
+            var other_child_family_trees : MutableList<FamilyTree> = mutableListOf(),
+            var latest_locations_list : MutableList<Location> = mutableListOf()
             )
 {
 
