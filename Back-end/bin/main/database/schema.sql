@@ -19,7 +19,7 @@
 --
 -- Current Database: `twentyh`
 --
-SET NAMES utf8mb4;
+SET NAMES utf8mb4; -- set names makes sure that the encryption between the phone and database is the same.
 SET time_zone = '+00:00'; -- store all times in UTC, convert to Europe/Brussels in the app
 
 CREATE DATABASE IF NOT EXISTS `20h`
