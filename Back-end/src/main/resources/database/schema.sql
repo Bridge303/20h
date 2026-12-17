@@ -40,8 +40,8 @@ CREATE TABLE `accounts` (
   `emergency_contact_name` varchar(100) DEFAULT NULL,
   `emergency_contact_phone` varchar(20) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`), --forces id to be unique, can't be NULL
-  UNIQUE KEY `uq_accounts_email` (`email`) --forces email to be unique, row chooses NULL
+  PRIMARY KEY (`id`), -- forces id to be unique, can't be NULL
+  UNIQUE KEY `uq_accounts_email` (`email`) -- forces email to be unique, row chooses NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -55,10 +55,10 @@ DROP TABLE IF EXISTS `families`;
 CREATE TABLE `families` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `child_account_id` bigint unsigned NOT NULL,
-  `inactivity_threshold_hours` tinyint unsigned NOT NULL DEFAULT '20', --default = 20
+  `inactivity_threshold_hours` tinyint unsigned NOT NULL DEFAULT '20', -- default = 20
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_families_child` (`child_account_id`), --forces child_id to be unique, row chooses NULL
+  UNIQUE KEY `uq_families_child` (`child_account_id`), -- forces child_id to be unique, row chooses NULL
   CONSTRAINT `fk_families_child` FOREIGN KEY (`child_account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -113,3 +113,15 @@ CREATE TABLE `locations` (
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-11-05 15:03:00
+-- ------------------------------------------------------
+-- Location privacy
+-- ------------------------------------------------------
+-- 1) Retention: locations older than 30 days are deleted every night.
+--    Needs the MySQL event scheduler: SET GLOBAL event_scheduler = ON;
+CREATE EVENT IF NOT EXISTS `ev_delete_old_locations`
+  ON SCHEDULE EVERY 1 DAY
+  DO DELETE FROM `twentyh`.`locations` WHERE `recorded_at` < NOW() - INTERVAL 30 DAY;
+
+-- 2) Encryption at rest: for production, set up a MySQL keyring first, then run:
+--      ALTER TABLE `locations` ENCRYPTION='Y';
+--      ALTER TABLE `accounts`  ENCRYPTION='Y';

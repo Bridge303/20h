@@ -1,140 +1,188 @@
 package Classes
 
+import Security.Session
+import java.time.Instant
+
 enum class FamilyActionResult {
     SUCCESS,
     UNAUTHORIZED,
     USER_NOT_CHILD,
     USER_NOT_PARENT,
-    ALREADY_EXISTS
+    ALREADY_EXISTS,
+    INVITE_ALREADY_PENDING,
+    NO_PENDING_INVITE,
+    NOT_IN_TREE
 }
 
+// Which place in the family an invited person gets once they ACCEPT
+enum class FamilyInviteRole {
+    MEMBER,         // can see the family (and locations), no admin rights
+    ADMIN,          // must be a PARENT
+    EXTRA_CHILD     // must be a CHILD (care receiver)
+}
+
+data class FamilyInvite(
+    val invited_person: User,
+    val role: FamilyInviteRole,
+    val invited_by_ID: Int,
+    val invited_at: Instant = Instant.now()
+)
+
 class FamilyTree(
-                val family_first_child : User,
-                var family_extra_childs_par : MutableList<User> = mutableListOf(),
-                var family_tree_administrator_par : MutableList<User> = mutableListOf(),
-                var family_tree_members_par : MutableList<User> = mutableListOf(),
-                var family_tree_name : String = "Family Tree 1",    // Need to verify before making family tree name in frontend
-                val family_tree_ID : Int = 24      // still need to work on familytree identifiers
-                ) 
+    val family_first_child: User,
+    family_extra_childs_par: List<User> = emptyList(),
+    family_tree_administrator_par: List<User> = emptyList(),
+    family_tree_members_par: List<User> = emptyList(),
+    var family_tree_name: String = "Family Tree 1",    // Need to verify before making family tree name in frontend
+    val family_tree_ID: Int = 24      // still need to work on familytree identifiers
+)
 {
-    /// PRIVATE SETTERS TO ENFORCE THE RULES OF ADJUSTING MUTABLE OBJECTS
-    // Pivate Set Family Admins so not just anybody can modify only within the FamilyTree is it allowed
-    var family_tree_administrator : MutableList<User> = family_tree_administrator_par
-        private set 
- 
-    // Private Set Members so not just anybody can adjust ( For the sake that not everybody would be able to see location)
-    var family_tree_members : MutableList<User> = family_tree_members_par
-        private set
+    // FIX 1: The real lists are PRIVATE and only changed by the functions below (which check rights).
+    // `private set` on a MutableList was not enough: it only blocked replacing the list, not `.add()`.
+    // We also COPY the lists given to the constructor, so the caller can't keep a reference and edit them later.
+    private val administrators: MutableList<User> = family_tree_administrator_par.toMutableList()
+    private val members: MutableList<User> = family_tree_members_par.toMutableList()
+    private val extra_childs: MutableList<User> = family_extra_childs_par.toMutableList()
+    private val pending_invites_list: MutableList<FamilyInvite> = mutableListOf()
 
-    // Private Set for Extra Childs so not anybody can adjust so they can be in the FamilyTree and see location of the User
-    var family_extra_childs : MutableList<User> = family_extra_childs_par
-        private set
+    // Read-only copies for everyone else. Changing these copies does nothing to the family.
+    val family_tree_administrator: List<User> get() = administrators.toList()
+    val family_tree_members: List<User> get() = members.toList()
+    val family_extra_childs: List<User> get() = extra_childs.toList()
+    val pending_invites: List<FamilyInvite> get() = pending_invites_list.toList()
 
-    // Custom Getter to get ALL users in a FamilyTree
-    var all_family_users : List<User> = mutableListOf()
-        get() = listOf(this.family_first_child) + this.family_extra_childs + this.family_tree_administrator + this.family_tree_members
-
+    // ALL users in a FamilyTree
+    val all_family_users: List<User>
+        get() = listOf(family_first_child) + extra_childs + administrators + members
 
     init {  println("Your FamilyTree : $family_tree_name has been made ")   }
 
-    // Function to change Private Set Admin list with running checks to ensure they have the right to do so
-    // Returning FAMILYACTIONRESULT => for giving the caller of function CHILD/PARENT update on actions and so it can change their own DATA
-    fun addFamilyTreeAdmin(user : User,adder : User) : FamilyActionResult {
-        // Check Rights
-        if (adder == this.family_first_child || adder in this.family_tree_administrator){ 
-            // Check user is PARENT so he can be ADMIN
-            if (user.user_role == UserRole.PARENT) {
-                // Check that user isnt already in list
-                if (user !in family_tree_administrator) {
-                    family_tree_administrator.add(user) 
-                    println("${user.name} has been added to your FamilyTree : ${this.family_tree_name}")
-                    return FamilyActionResult.SUCCESS
-                }
-                else {
-                    println("The user : ${user.name} is already an Admin in your FamilyTree : ${this.family_tree_name}.")
-                    return FamilyActionResult.ALREADY_EXISTS
-                }
-            }
-            else {
-                println("The user that you are trying to add : ${user.name} does not have the Parent role so can't be an Admin.")
-                return FamilyActionResult.USER_NOT_PARENT
-            }
-        }
-        else {
+
+    /// RIGHTS CHECKS
+    // FIX 5: always compare by user_ID. Once users come from the database, the same person
+    // can be two different objects in memory, so `user in list` on objects is not reliable.
+
+    fun isOwner(user_ID: Int): Boolean = family_first_child.user_ID == user_ID
+
+    fun isAdministrator(user_ID: Int): Boolean = administrators.any { it.user_ID == user_ID }
+
+    // Owner (first child) or an admin may invite people and manage the family
+    fun canManageFamily(user_ID: Int): Boolean = isOwner(user_ID) || isAdministrator(user_ID)
+
+    fun isInTree(user_ID: Int): Boolean = all_family_users.any { it.user_ID == user_ID }
+
+    // Use this check before EVERY location request: only people in the family may see locations
+    fun canSeeLocations(viewer_ID: Int): Boolean = isInTree(viewer_ID)
+
+
+    /// INVITES (FIX 3: nobody is added without accepting)
+
+    // Step 1: an owner/admin invites someone. They are NOT in the family yet.
+    fun inviteToFamily(invited_person: User, role: FamilyInviteRole, actor: Session): FamilyActionResult {
+        if (!canManageFamily(actor.user_ID)) {
             println("You are not an Administrator of the Family, so you dont have the capability of inviting somebody.")
             return FamilyActionResult.UNAUTHORIZED
         }
+        if (isInTree(invited_person.user_ID)) return FamilyActionResult.ALREADY_EXISTS
+        if (pending_invites_list.any { it.invited_person.user_ID == invited_person.user_ID }) {
+            return FamilyActionResult.INVITE_ALREADY_PENDING
+        }
+        val roleCheck = checkRoleAllowed(invited_person, role)
+        if (roleCheck != FamilyActionResult.SUCCESS) return roleCheck
+
+        pending_invites_list.add(FamilyInvite(invited_person, role, actor.user_ID))
+        println("${invited_person.name} has been invited to your FamilyTree : $family_tree_name")
+        return FamilyActionResult.SUCCESS
     }
 
-    // Function to change Private Set Extra Child list with running checks to ensure they have the right to do so
-    fun addFamilyExtraChild(user : User, adder : User) {
-        //Check Rights
-        if (adder == this.family_first_child || adder in this.family_tree_administrator) {        
-            if (user.user_role == UserRole.CHILD) {
-                this.family_extra_childs.add(user)
-            }
-            else {
-                println("The user you are trying to invite is not a child so cant be invited as Extra Child.")
-            }
+    // Step 2: ONLY the invited person can accept, using their own session.
+    fun acceptInvite(actor: Session): FamilyActionResult {
+        val invite = pending_invites_list.find { it.invited_person.user_ID == actor.user_ID }   // returns the invite into val invite
+            ?: return FamilyActionResult.NO_PENDING_INVITE  // if no invite is found / null return NOPENDINGINVITE
+
+        // Check the role again: it may have changed since the invite was sent
+        val roleCheck = checkRoleAllowed(invite.invited_person, invite.role)
+        if (roleCheck != FamilyActionResult.SUCCESS) return roleCheck
+
+        pending_invites_list.remove(invite)
+        when (invite.role) {
+            FamilyInviteRole.MEMBER -> members.add(invite.invited_person)
+            FamilyInviteRole.ADMIN -> administrators.add(invite.invited_person)
+            FamilyInviteRole.EXTRA_CHILD -> extra_childs.add(invite.invited_person)
         }
-        else {
-            println("You are not an Administrator of the Family, so you dont have the capability of inviting somebody.")
-        }
+        println("${invite.invited_person.name} has joined your FamilyTree : $family_tree_name")
+        return FamilyActionResult.SUCCESS
     }
 
-    // More Checks?
-    fun addFamilyTreeMember(user : User,adder : User) {
-         //Check Rights
-        if (adder == this.family_first_child || adder in this.family_tree_administrator) {        
-            this.family_tree_members.add(user)
-        }
-        else {
-            println("You are not an Administrator of the Family, so you dont have the capability of inviting somebody.")
-        }
+    // The invited person says no
+    fun declineInvite(actor: Session): FamilyActionResult {
+        val removed = pending_invites_list.removeIf { it.invited_person.user_ID == actor.user_ID }
+        return if (removed) FamilyActionResult.SUCCESS else FamilyActionResult.NO_PENDING_INVITE
     }
 
+    // An owner/admin takes back an invite that hasn't been accepted yet
+    fun cancelInvite(invited_person_ID: Int, actor: Session): FamilyActionResult {
+        if (!canManageFamily(actor.user_ID)) return FamilyActionResult.UNAUTHORIZED
+        val removed = pending_invites_list.removeIf { it.invited_person.user_ID == invited_person_ID }
+        return if (removed) FamilyActionResult.SUCCESS else FamilyActionResult.NO_PENDING_INVITE
+    }
+
+
+    /// ADMIN RIGHTS
+
+    // Make an EXISTING member (who already accepted) an admin.
+    // To add someone new as admin, use inviteToFamily(..., FamilyInviteRole.ADMIN, ...).
+    fun addFamilyTreeAdmin(user: User, actor: Session): FamilyActionResult {
+        if (!canManageFamily(actor.user_ID)) {
+            println("You are not an Administrator of the Family, so you dont have the capability of adding an Admin.")
+            return FamilyActionResult.UNAUTHORIZED
+        }
+        if (user.user_role != UserRole.PARENT) {
+            println("The user that you are trying to add : ${user.name} does not have the Parent role so can't be an Admin.")
+            return FamilyActionResult.USER_NOT_PARENT
+        }
+        if (isAdministrator(user.user_ID)) {
+            println("The user : ${user.name} is already an Admin in your FamilyTree : ${this.family_tree_name}.")
+            return FamilyActionResult.ALREADY_EXISTS
+        }
+        if (members.none { it.user_ID == user.user_ID }) {
+            println("The user : ${user.name} has to accept an invite to the family first.")
+            return FamilyActionResult.NOT_IN_TREE
+        }
+        members.removeAll { it.user_ID == user.user_ID }
+        administrators.add(user)
+        println("${user.name} is now an Admin of your FamilyTree : ${this.family_tree_name}")
+        return FamilyActionResult.SUCCESS
+    }
+
+    private fun checkRoleAllowed(user: User, role: FamilyInviteRole): FamilyActionResult = when (role) {
+        FamilyInviteRole.ADMIN ->
+            if (user.user_role == UserRole.PARENT) FamilyActionResult.SUCCESS else FamilyActionResult.USER_NOT_PARENT
+        FamilyInviteRole.EXTRA_CHILD ->
+            if (user.user_role == UserRole.CHILD) FamilyActionResult.SUCCESS else FamilyActionResult.USER_NOT_CHILD
+        FamilyInviteRole.MEMBER -> FamilyActionResult.SUCCESS
+    }
 
 
     // Getters Made Into STRING OUTPUTS
-    
-    fun getFamilyTreeChilds(): String 
+
+    fun getFamilyTreeChilds(): String
     {
-        var temp_extra_child_list = ""
-        for (user in family_extra_childs) 
-        {
-            val name_of_child : String = user.name
-            temp_extra_child_list += "$name_of_child "
-        }
-        return "Care Receiver: $temp_extra_child_list"  // Needs better name then "Patients"
+        return "Care Receiver: " + extra_childs.joinToString(" ") { it.name }
     }
 
-    fun getFamilyTreeAdministrators(): String 
+    fun getFamilyTreeAdministrators(): String
     {
-        var temp_extra_admin_list = ""
-        for (user in family_tree_administrator) 
-        {
-            val name_of_admin: String = user.name
-            temp_extra_admin_list += "$name_of_admin "
-        }
-        return "Administrators: $temp_extra_admin_list"  
+        return "Administrators: " + administrators.joinToString(" ") { it.name }
     }
 
-    fun getFamilyTreeMembers(): String 
+    fun getFamilyTreeMembers(): String
     {
-        var temp_extra_members_list = ""
-        for (user in family_tree_members) 
-        {
-            val name_of_members: String = user.name
-            temp_extra_members_list += "$name_of_members "
-        }
-        return "Members: $temp_extra_members_list"  
+        return "Members: " + members.joinToString(" ") { it.name }
     }
 
     fun getFamilyTreeFirstChild(): User
     {
-        val temp_family_first_child = this.family_first_child
-        return temp_family_first_child 
+        return this.family_first_child
     }
 }
-
-//ask Sam what mutable list function should do and then make the function.

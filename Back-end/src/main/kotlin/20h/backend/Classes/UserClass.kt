@@ -1,5 +1,8 @@
 package Classes
 import Functions.*
+import Security.PasswordHasher
+import Security.Session
+import Security.SessionStore
 
 //          Enum = Constant variables : either Parent or Child | So var Userole can only be one of it's CONSTANTS
 
@@ -19,15 +22,26 @@ enum class UserRole {
 class User(
                 var name : String,
                 var user_name : String,
-                var password : String,
+                password_hash : String,
                 var email : String,
-                var phone_number : Int,
-                var user_ID : Int,
-                // var is_user_child : Boolean,     //cant be because it can be unassigned now with user_role being able to be NULL and Booleans dont see that
+                var phone_number : String,
+                val user_ID : Int,
                 var user_role : UserRole
                 ) 
 {
+   // Can be read (to save in the database) but only changed through changeUserPassword()
+    var password_hash : String = password_hash
+        private set
+
     init { println("Your account has been made! Hello $user_name!")}
+
+    // FIX 5: two User objects are the same person if they have the same user_ID,
+    // also when they were loaded from the database at different moments.
+    override fun equals(other: Any?): Boolean = other is User && other.user_ID == user_ID
+    override fun hashCode(): Int = user_ID.hashCode()
+
+    // FIX 2: an action on this account is only allowed with THIS user's own session
+    fun isOwnSession(session : Session) : Boolean = session.user_ID == user_ID
 
     var parentData: ParentData? = null
     var childData : ChildData? = null
@@ -92,8 +106,13 @@ class User(
         println("Your user name is now $given_user_name")
     }
 
-    fun changeUserPassword(){
-
+   // FIX 4: check the current password, store only the new hash, and log out everywhere
+    fun changeUserPassword(current_password : CharArray, new_password : CharArray, session : Session) : Boolean {
+        if (!isOwnSession(session)) { println("You can only change your own password."); return false }
+        if (!PasswordHasher.verify(current_password, password_hash)) { println("Current password is wrong."); return false }
+        password_hash = PasswordHasher.hash(new_password)
+        SessionStore.endAllSessionsForUser(user_ID)
+        return true
     }
 
     fun changeUserEmail(){
@@ -116,17 +135,11 @@ class User(
         return user_ID
     }
 
-    fun inviteMemberToFamilyTree(userID : Int, family_tree : FamilyTree) { // Still have to add a way to check so not just anyone can add anybody to any famillytree
-        if (this in family_tree.family_tree_administrator || this == family_tree.family_first_child){
-            var temp_user = searchForUserInDatabase(userID)
-            var temp_user_name = temp_user.getUserUserName()
-            var temp_family_tree_name = family_tree.family_tree_name
-            family_tree.family_tree_members.add(searchForUserInDatabase(userID))
-
-            println("The person $temp_user_name has been added to the members list of familytree : $temp_family_tree_name")
-        }
-        else{
-            println("You do not have the rights to do these actions.")
-        }
+    // FIX 1 + 2 + 3: no more adding straight into the member list.
+    // This sends an INVITE; the person only joins after they accept with their own session.
+    fun inviteMemberToFamilyTree(userID : Int, family_tree : FamilyTree, session : Session) : FamilyActionResult {
+        if (!isOwnSession(session)) { println("You can only invite people from your own account."); return FamilyActionResult.UNAUTHORIZED }
+        val invited_person = searchForUserInDatabase(userID)
+        return family_tree.inviteToFamily(invited_person, FamilyInviteRole.MEMBER, session)
     }
 }
