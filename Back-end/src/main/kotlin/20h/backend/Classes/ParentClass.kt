@@ -1,5 +1,6 @@
 package Classes
 import Functions.*
+import Security.Session
 
 data class ParentData(
             val user_owner_of_data : User,
@@ -7,10 +8,13 @@ data class ParentData(
             var list_admin_trees : MutableList<FamilyTree> = mutableListOf()
             )
 {
-    // ADDER HERE HAS TO STILL BE AUTHORIZED WITH TOKEN TO VERIFY ITS THE RIGHT PERSON AND NOT SOMEBODY PRETENDING
-    fun addFamilyTreeAdminParent(user : User, familytree : FamilyTree){
-        val adder = this.user_owner_of_data
-        val result = familytree.addFamilyTreeAdmin(user, this.user_owner_of_data)
+    // FIX 2: the acting user now comes from the Session (login token), and must be the owner of this ParentData
+    fun addFamilyTreeAdminParent(user : User, familytree : FamilyTree, session : Session) : FamilyActionResult {
+        if (session.user_ID != user_owner_of_data.user_ID) {
+            println("You can only act from your own account!")
+            return FamilyActionResult.UNAUTHORIZED
+        }
+        val result = familytree.addFamilyTreeAdmin(user, session)
         when (result) {
             FamilyActionResult.SUCCESS -> {
                 println("Admin successfully added!")
@@ -25,31 +29,33 @@ data class ParentData(
             }
 
             FamilyActionResult.ALREADY_EXISTS -> {
-                println("This child is already in the family!")
+                println("This user is already an Admin of the family!")
             }
-            else -> throw IllegalStateException("Adding Admin did not get through")
+
+            FamilyActionResult.NOT_IN_TREE -> {
+                println("This user has to accept an invite to the family first!")
+            }
+
+            else -> println("Adding Admin did not get through: $result")
         }
+        return result
     }
 
 
-    fun acceptInviteToFamilyTree(given_familytree : FamilyTree) : Boolean{  // Accepting an invite from a Child/Administrator of FamilyTree to join
-        var answer = false 
-
-        return answer 
+    // FIX 3: accepting is done by the invited person themselves, with their own session
+    fun acceptInviteToFamilyTree(given_familytree : FamilyTree, session : Session) : Boolean {  // Accepting an invite from a Child/Administrator of FamilyTree to join
+        if (session.user_ID != user_owner_of_data.user_ID) return false
+        val result = given_familytree.acceptInvite(session)
+        if (result == FamilyActionResult.SUCCESS) {
+            family_trees.add(given_familytree)
+            if (given_familytree.isAdministrator(user_owner_of_data.user_ID)) list_admin_trees.add(given_familytree)
+            return true
+        }
+        return false
     }
-    fun inviteChildToTreeIfAdministrator(given_familytree : FamilyTree,child_to_be_invited : User) {    // invite a child to the tree if the parent is adminsitrator of the tree
-        
+    fun inviteChildToTreeIfAdministrator(given_familytree : FamilyTree, child_to_be_invited : User, session : Session) : FamilyActionResult {    // invite a child to the tree if the parent is adminsitrator of the tree
+        if (session.user_ID != user_owner_of_data.user_ID) return FamilyActionResult.UNAUTHORIZED
+        // inviteToFamily itself checks that this parent is an admin and that the invited user is a CHILD
+        return given_familytree.inviteToFamily(child_to_be_invited, FamilyInviteRole.EXTRA_CHILD, session)
     }
-    // fun inviteMemberToFamilyTree(userID : Int, family_tree : FamilyTree){    OUTDATED for the moment
-    //     if (user_owner_of_data in family_tree.family_tree_administrator){
-    //         var temp_user = searchForUserInDatabase(userID)   
-    //         var temp_user_name = temp_user.getUserUserName()
-    //         var temp_family_tree_name = family_tree.family_tree_name
-    //         family_tree.family_tree_members.add(searchForUserInDatabase(userID),user_owner_of_data)
-
-    //         println("The person $temp_user_name has been added to the members list of familytree : $temp_family_tree_name")
-    //     } else{
-    //         println("You do not have the rights to do these actions.")
-    //     }
-    // }
 }

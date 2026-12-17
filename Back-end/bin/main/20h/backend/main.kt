@@ -1,6 +1,6 @@
 import Classes.*
 import Functions.*
-
+import Security.PasswordHasher
 
 
 fun main ()
@@ -9,19 +9,19 @@ fun main ()
      val user1 = User(
         "Name1",
         "username1",
-        "124azeza",
+        PasswordHasher.hash("124azeza".toCharArray()),
         "emailofUserOne",
-        12521523,
+        "+32412521523",
         321312,
         UserRole.CHILD
     )
     val user2 = User(
         "Name2",
         "username2",
-        "124azeza",
+        PasswordHasher.hash("124azeza".toCharArray()),
         "emailofUserOne",
-        12521523,
-        321312,
+        "+32412521523",
+        321313,
         UserRole.CHILD
     )
     user1.changeUserRole(UserRole.CHILD) // has to be here otherwise no role so cant be child and has NuLL as userRole
