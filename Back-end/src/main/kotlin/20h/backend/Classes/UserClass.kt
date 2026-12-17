@@ -22,10 +22,10 @@ enum class UserRole {
 class User(
                 var name : String,
                 var user_name : String,
-                var password : String,
+                password_hash : String,
                 var email : String,
-                var phone_number : Int,
-                var user_ID : Int,
+                var phone_number : String,
+                val user_ID : Int,
                 var user_role : UserRole
                 ) 
 {
