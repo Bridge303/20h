@@ -24,7 +24,6 @@ object AccountRepository {
         }
     }
 
-    // INSERT a new account and return its new id.
     fun create(name: String, email: String, phone: String, passwordHash: String, isChild: Boolean): Long {
         val sql = "INSERT INTO accounts (name, email, phone, password_hash, is_child) VALUES (?, ?, ?, ?, ?)"
 
