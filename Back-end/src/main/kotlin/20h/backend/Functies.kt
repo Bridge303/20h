@@ -3,6 +3,7 @@ import Classes.*
 import Security.PasswordHasher
 import Security.Session
 import Security.SessionStore
+import Repository.AccountRepository
 
 //         Server sided functions           //
 
