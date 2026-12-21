@@ -56,12 +56,12 @@ class ChildFamilyTreeRelationTest {
     }
 
     @Test 
-    fun ``(){
+    fun `todo_1`(){
         
     }
 
     @Test 
-    fun ``(){
+    fun `todo_2`(){
         
     }
 }

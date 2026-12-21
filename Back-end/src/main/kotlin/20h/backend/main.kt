@@ -1,11 +1,26 @@
 import Classes.*
-import Functions.*
 import Security.PasswordHasher
-
+import Database.DatabaseConnection
+import Repository.AccountRepository
 
 fun main ()
 {
+    println("Database reachable: " + DatabaseConnection.ping())
+    println(AccountRepository.findByEmail("nobody@test.com"))
     println("Backend Started Succesfully!")
+
+    val newId = AccountRepository.create(
+        name = "Test Child",
+        email = "test.child@example.com",
+        phone = "+32400000000",
+        passwordHash = PasswordHasher.hash("test1234".toCharArray()),
+        isChild = true
+    )
+    println("Created account with id $newId")
+    println(AccountRepository.findById(newId))
+    println(AccountRepository.findByEmail("test.child@example.com"))
+
+    // ACC's van sam
      val user1 = User(
         "Name1",
         "username1",
