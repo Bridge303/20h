@@ -1,14 +1,15 @@
 package Classes
 import Functions.*
+import Security.Session
 
 
 
 data class ChildData(
             val user_owner_of_data : User, 
-            val emergency_contacts : MutableList<User> = mutableListOf(),
-            val child_familys : MutableList<FamilyTree> = mutableListOf(),
-            val other_child_family_trees : MutableList<FamilyTree> = mutableListOf(),
-            val latest_locations_list : MutableList<Location> = mutableListOf()
+            var emergency_contacts : MutableList<User> = mutableListOf(),
+            var child_familys : MutableList<FamilyTree> = mutableListOf(),
+            var other_child_family_trees : MutableList<FamilyTree> = mutableListOf(),
+            var latest_locations_list : MutableList<Location> = mutableListOf()
             )
 {
 
@@ -25,23 +26,27 @@ data class ChildData(
     fun getAllEmergencyContacts() : MutableList<User> {
         return emergency_contacts
     }
-
-    fun inviteMemberToFamilyTree(userID : Int, family_tree : FamilyTree) { // Still have to add a way to check so not just anyone can add anybody to any famillytree
-        if (user_owner_of_data in family_tree.family_tree_administrator || user_owner_of_data == family_tree.family_first_child){
-            var temp_user = searchForUserInDatabase(userID)   
-            var temp_user_name = temp_user.getUserUserName()
-            var temp_family_tree_name = family_tree.getFamilyTreeName()
-            family_tree.family_tree_members.add(searchForUserInDatabase(userID))
-
-            println("The person $temp_user_name has been added to the members list of familytree : $temp_family_tree_name")
-        } else{
-            println("You do not have the rights to do these actions.")
+    // Basic invite of somebody regardless Child or Parent to the Family Tree Member lists which means they have no Administrator rights
+    // FIX 1 + 2 + 3: sends an INVITE (the person joins only after accepting) and the acting user comes from the Session.
+    // The rights check (owner or admin) happens inside FamilyTree.inviteToFamily, so it can't be skipped.
+    fun inviteMemberToFamilyTree(userID : Int, family_tree : FamilyTree, session : Session) : FamilyActionResult {
+        if (session.user_ID != user_owner_of_data.user_ID) {
+            println("You can only act from your own account.")
+            return FamilyActionResult.UNAUTHORIZED
         }
-        // Current problem is that if there is no selected role yet that user_woner_of_data isnt initialized yet that it doesnt 
-        // do anything and it skips the if and for some reason also the else but no crash
+        val invited_person = searchForUserInDatabase(userID)
+        val result = family_tree.inviteToFamily(invited_person, FamilyInviteRole.MEMBER, session)
+        if (result == FamilyActionResult.SUCCESS) {
+            println("The person ${invited_person.getUserUserName()} has been invited to familytree : ${family_tree.family_tree_name}")
+        } else {
+            println("Invite did not get through: $result")
+        }
+        return result
     }
-
-    fun makeParentAdministrator(userID : Int, family_tree : FamilyTree) {
-       
+    // Make a Parent which is in the Family Tree Members list a Administrator of that Family Tree
+    fun makeParentAdministrator(userID : Int, family_tree : FamilyTree, session : Session) : FamilyActionResult {
+        if (session.user_ID != user_owner_of_data.user_ID) return FamilyActionResult.UNAUTHORIZED
+        val member = family_tree.family_tree_members.find { it.user_ID == userID } ?: return FamilyActionResult.NOT_IN_TREE
+        return family_tree.addFamilyTreeAdmin(member, session)
     }
 }
