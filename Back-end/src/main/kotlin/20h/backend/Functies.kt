@@ -1,6 +1,8 @@
 package Functions
 import Classes.*
 import Security.PasswordHasher
+import Security.Session
+import Security.SessionStore
 
 //         Server sided functions           //
 
@@ -96,16 +98,16 @@ fun alertWhenNoConnectionEstablishedWithElder(){
 //          No account yet or needed :          //
 
 // Login to already made account
-// Plan (FIX 2 + 4):
 //   1. find the account by email in the database
 //   2. PasswordHasher.verify(given_password, account.password_hash)
 //   3. if correct: return SessionStore.createSession(account.user_ID)  -> the app keeps this token
 //   4. if wrong: return the SAME error for "unknown email" and "wrong password" (don't reveal which emails exist)
 
-
-// Login to already made account
-fun login() {
-    // pass
+fun login(user_given_email : String, user_given_password : String) : UserLoginResult {
+    val account = AccountRepository.findByEmail(user_given_email) ?: return UserLoginResult.INVALID_CREDENTIALS  // no email found
+    if (!PasswordHasher.verify(user_given_password.toCharArray(), account.passwordHash)) { return UserLoginResult.INVALID_CREDENTIALS }           // wrong password}
+    val token = SessionStore.createSession(account.id.toInt())
+    return UserLoginResult.USER_LOGIN_SUCCES(token)   // GIVE TOKEN WITH SUCCES
 }
 
 // Make account 

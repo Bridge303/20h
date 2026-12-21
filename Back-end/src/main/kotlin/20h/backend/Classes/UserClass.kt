@@ -4,7 +4,20 @@ import Security.PasswordHasher
 import Security.Session
 import Security.SessionStore
 
-//          Enum = Constant variables : either Parent or Child | So var Userole can only be one of it's CONSTANTS
+
+sealed class UserLoginResult(val message: String, val httpStatus: Int) {
+    data class USER_LOGIN_SUCCES(val token: String) : UserLoginResult("Login successful", 200)   // carries the token
+    object INVALID_CREDENTIALS : UserLoginResult("Email or password is incorrect", 401)     // no extra data needed
+}
+
+enum class UserSignUpResult {
+    USERNAME_ALREADY_IN_USE,
+    USERNAME_NOT_ACCEPTED, // = forbidden signs like |,&,?,!,+ to not mess up the code ???
+    EMAIL_ALREADY_TAKEN,
+    WEAK_PASSWORD,
+    EMAIL_DOESNT_EXIST,
+    USER_SIGNUP_SUCCES
+}
 
 enum class ConnectionStatus {
     CONNECTED,
