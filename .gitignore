@@ -32,3 +32,9 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Build output - never commit
+bin/
+out/
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
