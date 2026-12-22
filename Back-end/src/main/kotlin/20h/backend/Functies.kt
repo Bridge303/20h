@@ -4,8 +4,17 @@ import Security.PasswordHasher
 import Security.Session
 import Security.SessionStore
 import Repository.AccountRepository
+import Repository.LocationRepository
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 
 //         Server sided functions           //
+
+enum class ActivityStatus { //for line 96
+    NEVER_SENT,
+    INACTIVE,
+    FINE
+}
 
 // Get a new location for user given
 fun getNewLocation(user : User) : Location {
@@ -84,9 +93,26 @@ fun childMakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
 // server sided Alert to ping the family members
 // Different type of alerts :
 
+fun checkActivity(accountId: Long): ActivityStatus {
+    val latest = LocationRepository.findByAccountId(accountId)
+    if (latest == null) {
+        return ActivityStatus.NEVER_SENT
+    }
+
+    val limit = LocalDateTime.now(ZoneOffset.UTC).minusHours(20)
+    if (latest.recordedAt < limit) {
+        return ActivityStatus.INACTIVE
+    }
+
+    return ActivityStatus.FINE
+}
+
 // When there is no movement or recent activity on the phone or other (devices???)
-fun alertWhenNoActivityDetected() {
-    // pass
+fun alertWhenNoActivityDetected(accountId: Long) {
+    val status = checkActivity(accountId)
+    if (status == ActivityStatus.INACTIVE) {
+        println("ALERT: no activity for account $accountId ")
+    }
 }
 
 // When there is simply no connection with the phone (It gives back no connection like : dead battery, broken phone, no internet....)
