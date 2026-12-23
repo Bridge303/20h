@@ -25,13 +25,7 @@ enum class ConnectionStatus {
     PENDING,
     UNKNOWN
 }
-
-enum class UserRole {
-    PARENT,
-    CHILD
-}
-
-//                               Main : User  =>   Which can split into PARENT & CHILD
+                      
 class User(
                 var name : String,
                 var user_name : String,
@@ -39,7 +33,9 @@ class User(
                 var email : String,
                 var phone_number : String,
                 val user_ID : Int,
-                var user_role : UserRole
+                var emergency_contacts : MutableList<User> = mutableListOf(),
+                var latest_locations_list : MutableList<Location> = mutableListOf(),
+                var familys : MutableList<FamilyTree> = mutableListOf()
                 ) 
 {
    // Can be read (to save in the database) but only changed through changeUserPassword()
@@ -150,9 +146,24 @@ class User(
 
     // FIX 1 + 2 + 3: no more adding straight into the member list.
     // This sends an INVITE; the person only joins after they accept with their own session.
-    fun inviteMemberToFamilyTree(userID : Int, family_tree : FamilyTree, session : Session) : FamilyActionResult {
-        if (!isOwnSession(session)) { println("You can only invite people from your own account."); return FamilyActionResult.UNAUTHORIZED }
-        val invited_person = searchForUserInDatabase(userID)
-        return family_tree.inviteToFamily(invited_person, FamilyInviteRole.MEMBER, session)
-    }
+    // fun inviteMemberToFamilyTree(userID : Int, family_tree : FamilyTree, session : Session) : FamilyActionResult {
+    //     if (!isOwnSession(session)) { println("You can only invite people from your own account."); return FamilyActionResult.UNAUTHORIZED }
+    //     val invited_person = searchForUserInDatabase(userID)
+    //     return family_tree.inviteToFamily(invited_person, FamilyInviteRole.MEMBER, session)
+    // }
+
+    //// TO_CHANGE FUNCTIONS FROM PARENTDATA/CHILDDATA
+
+    // FIX 3: accepting is done by the invited person themselves, with their own session
+    // fun acceptInviteToFamilyTree(given_familytree : FamilyTree, session : Session) : Boolean {  // Accepting an invite from a Child/Administrator of FamilyTree to join
+    //     if (session.user_ID != user_owner_of_data.user_ID) return false
+    //     val result = given_familytree.acceptInvite(session)
+    //     if (result == FamilyActionResult.SUCCESS) {
+    //         family_trees.add(given_familytree)
+    //         if (given_familytree.isAdministrator(user_owner_of_data.user_ID)) list_admin_trees.add(given_familytree)
+    //         return true
+    //     }
+    //     return false
+    // }
+
 }
