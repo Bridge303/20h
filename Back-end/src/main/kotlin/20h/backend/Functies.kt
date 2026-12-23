@@ -42,43 +42,25 @@ fun changeTimeAlert() {
     // pass
 }
 
-//  Check if is adminstrator so not everybody can just change settings
-fun checkIfUserIsAdminstratorOfTree(user : User, family_tree : FamilyTree) : Boolean{
-    return family_tree.isAdministrator(user.user_ID)
-}
-
-// Check if user is the "Child" Owner of a Tree 
-fun checkIfUserIsChildOwnerOfTree(user : User, family_tree : FamilyTree) : Boolean{
-    return family_tree.isOwner(user.user_ID)
-}
-
-    // Gives numbers from 1-X back and can see if User is (0)undefined, just (1)User, (2)Parent or (3) Child respectively
-fun checkUserSubClass(user : User) : UserRole{
-    var temp_user_UserRole = user.user_role
-    return temp_user_UserRole
-}
-
 // Checks if the user is in the given tree so it doesnt accidently change stuff when not in tree (safety check aswel)
 fun checkIfUserIsInTree(user : User, family_tree : FamilyTree) : Boolean {
     return family_tree.isInTree(user.user_ID)
 }
 
+
 // Search for a user in database with given info and return the Object User itself
-// Search for a user in database with given info and return the Object User itself
-fun searchForUserInDatabase(userID : Int) : User{
-    //Simpel voor kleine tests te runnen
-    // TODO: load from the `accounts` table with a PreparedStatement (never build SQL with string concatenation)
-    val user1 = User(
-        "Name1",
-        "username1",
-        PasswordHasher.hash("124azeza".toCharArray()),   // test data: store only the hash
-        "emailofUserOne",
-        "+32412521523",
-        userID,
-        UserRole.CHILD
+fun searchForUserInDatabase(userID : Int) : User? {
+    val account = AccountRepository.findById(userID.toLong()) ?: return null
+    return User(
+        name = account.name,
+        user_name = account.name,     // the database has no username column yet
+        password_hash = account.passwordHash,
+        email = account.email,
+        phone_number = account.phone,
+        user_ID = account.id.toInt()
     )
-    return user1
 }
+
 // makes a tree for the Child       // Make sure that it doesnt need more information then possibly given upon creation for User.CHILD Init function
 fun childMakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
     var thisUsersFamilyTree = FamilyTree(
@@ -116,7 +98,7 @@ fun alertWhenNoActivityDetected(accountId: Long) {
 }
 
 // When there is simply no connection with the phone (It gives back no connection like : dead battery, broken phone, no internet....)
-fun alertWhenNoConnectionEstablishedWithElder(){
+fun alertWhenNoConnectionEstablishedWithUser(){
     //pass
 }
 
@@ -150,7 +132,7 @@ fun signUp() {
 
 // fun serverConnectionStatus() : ConnectionStatus{
 //     if (ConnectionStatus == PENDING) {
-//         println("You are still attempting connecting with the servers of the App")
+//         println("You are still attempting to connect with the servers of the App")
 //         return PENDING
 //     }
 //     if (ConnectionStatus == CONNECTED) {

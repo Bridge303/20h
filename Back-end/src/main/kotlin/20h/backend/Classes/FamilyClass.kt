@@ -1,13 +1,13 @@
 package Classes
-
+import Functions.*
 import Security.Session
 import java.time.Instant
 
 enum class FamilyActionResult {
     SUCCESS,
     UNAUTHORIZED,
-    USER_NOT_CHILD,
-    USER_NOT_PARENT,
+    //
+    //
     ALREADY_EXISTS,
     INVITE_ALREADY_PENDING,
     NO_PENDING_INVITE,
@@ -30,7 +30,6 @@ data class FamilyInvite(
 
 class FamilyTree(
     val family_first_child: User,
-    family_extra_childs_par: List<User> = emptyList(),
     family_tree_administrator_par: List<User> = emptyList(),
     family_tree_members_par: List<User> = emptyList(),
     var family_tree_name: String = "Family Tree 1",    // Need to verify before making family tree name in frontend
@@ -42,7 +41,6 @@ class FamilyTree(
     // We also COPY the lists given to the constructor, so the caller can't keep a reference and edit them later.
     private val administrators: MutableList<User> = family_tree_administrator_par.toMutableList()
     private val members: MutableList<User> = family_tree_members_par.toMutableList()
-    private val extra_childs: MutableList<User> = family_extra_childs_par.toMutableList()
     private val pending_invites_list: MutableList<FamilyInvite> = mutableListOf()
 
     // Read-only copies for everyone else. Changing these copies does nothing to the family.
@@ -50,6 +48,12 @@ class FamilyTree(
     val family_tree_members: List<User> get() = members.toList()
     val family_extra_childs: List<User> get() = extra_childs.toList()
     val pending_invites: List<FamilyInvite> get() = pending_invites_list.toList()
+
+    // Getters Made Into STRING OUTPUTS
+
+    fun getFamilyTreeAdministrators(): String { return "Administrators: " + administrators.joinToString(" ") { it.name } }
+    
+    fun getFamilyTreeMembers(): String { return "Members: " + members.joinToString(" ") { it.name } }
 
     // ALL users in a FamilyTree
     val all_family_users: List<User>
@@ -59,7 +63,7 @@ class FamilyTree(
 
 
     /// RIGHTS CHECKS
-    // FIX 5: always compare by user_ID. Once users come from the database, the same person
+    // always compare by user_ID. Once users come from the database, the same person
     // can be two different objects in memory, so `user in list` on objects is not reliable.
 
     fun isOwner(user_ID: Int): Boolean = family_first_child.user_ID == user_ID
@@ -75,8 +79,15 @@ class FamilyTree(
     fun canSeeLocations(viewer_ID: Int): Boolean = isInTree(viewer_ID)
 
 
-    /// INVITES (FIX 3: nobody is added without accepting)
+    /// INVITES ( nobody is added without accepting )
 
+    // no more adding straight into the member list.
+    // This sends an INVITE; the person only joins after they accept with their own session.
+    fun inviteMemberToFamilyTree(userID : Int, session : Session) : FamilyActionResult {
+        if (!canManageFamily(session.user_ID)) return FamilyActionResult.UNAUTHORIZED
+        val invited_person = searchForUserInDatabase(userID) ?: return FamilyActionResult.USER_NOT_FOUND
+        return inviteToFamily(invited_person, FamilyInviteRole.MEMBER, session)
+    }
     // Step 1: an owner/admin invites someone. They are NOT in the family yet.
     fun inviteToFamily(invited_person: User, role: FamilyInviteRole, actor: Session): FamilyActionResult {
         if (!canManageFamily(actor.user_ID)) {
@@ -87,9 +98,7 @@ class FamilyTree(
         if (pending_invites_list.any { it.invited_person.user_ID == invited_person.user_ID }) {
             return FamilyActionResult.INVITE_ALREADY_PENDING
         }
-        val roleCheck = checkRoleAllowed(invited_person, role)
-        if (roleCheck != FamilyActionResult.SUCCESS) return roleCheck
-
+        
         pending_invites_list.add(FamilyInvite(invited_person, role, actor.user_ID))
         println("${invited_person.name} has been invited to your FamilyTree : $family_tree_name")
         return FamilyActionResult.SUCCESS
@@ -99,10 +108,6 @@ class FamilyTree(
     fun acceptInvite(actor: Session): FamilyActionResult {
         val invite = pending_invites_list.find { it.invited_person.user_ID == actor.user_ID }   // returns the invite into val invite
             ?: return FamilyActionResult.NO_PENDING_INVITE  // if no invite is found / null return NOPENDINGINVITE
-
-        // Check the role again: it may have changed since the invite was sent
-        val roleCheck = checkRoleAllowed(invite.invited_person, invite.role)
-        if (roleCheck != FamilyActionResult.SUCCESS) return roleCheck
 
         pending_invites_list.remove(invite)
         when (invite.role) {
@@ -127,92 +132,18 @@ class FamilyTree(
         return if (removed) FamilyActionResult.SUCCESS else FamilyActionResult.NO_PENDING_INVITE
     }
 
-
     /// ADMIN RIGHTS
 
     // Make an EXISTING member (who already accepted) an admin.
     // To add someone new as admin, use inviteToFamily(..., FamilyInviteRole.ADMIN, ...).
-    fun addFamilyTreeAdmin(user: User, actor: Session): FamilyActionResult {
-        if (!canManageFamily(actor.user_ID)) {
-            println("You are not an Administrator of the Family, so you dont have the capability of adding an Admin.")
-            return FamilyActionResult.UNAUTHORIZED
-        }
-        if (user.user_role != UserRole.PARENT) {
-            println("The user that you are trying to add : ${user.name} does not have the Parent role so can't be an Admin.")
-            return FamilyActionResult.USER_NOT_PARENT
-        }
-        if (isAdministrator(user.user_ID)) {
-            println("The user : ${user.name} is already an Admin in your FamilyTree : ${this.family_tree_name}.")
-            return FamilyActionResult.ALREADY_EXISTS
-        }
-        if (members.none { it.user_ID == user.user_ID }) {
-            println("The user : ${user.name} has to accept an invite to the family first.")
-            return FamilyActionResult.NOT_IN_TREE
-        }
-        members.removeAll { it.user_ID == user.user_ID }
-        administrators.add(user)
-        println("${user.name} is now an Admin of your FamilyTree : ${this.family_tree_name}")
+    fun makeUserAdministrator(userID_Of_Member : Int, session : Session) : FamilyActionResult {
+        if (!canManageFamily(session.user_ID)) return FamilyActionResult.UNAUTHORIZED
+        if (isAdministrator(userID_Of_Member)) return FamilyActionResult.ALREADY_EXISTS
+        val member = members.find { it.user_ID == userID_Of_Member } ?: return FamilyActionResult.NOT_IN_TREE
+
+        members.remove(member)
+        administrators.add(member)
+        println("${member.name} is now an Admin of your FamilyTree : $family_tree_name")
         return FamilyActionResult.SUCCESS
     }
-
-    private fun checkRoleAllowed(user: User, role: FamilyInviteRole): FamilyActionResult = when (role) {
-        FamilyInviteRole.ADMIN ->
-            if (user.user_role == UserRole.PARENT) FamilyActionResult.SUCCESS else FamilyActionResult.USER_NOT_PARENT
-        FamilyInviteRole.EXTRA_CHILD ->
-            if (user.user_role == UserRole.CHILD) FamilyActionResult.SUCCESS else FamilyActionResult.USER_NOT_CHILD
-        FamilyInviteRole.MEMBER -> FamilyActionResult.SUCCESS
-    }
-
-
-    // Getters Made Into STRING OUTPUTS
-
-    fun getFamilyTreeChilds(): String
-    {
-        return "Care Receiver: " + extra_childs.joinToString(" ") { it.name }
-    }
-
-    fun getFamilyTreeAdministrators(): String
-    {
-        return "Administrators: " + administrators.joinToString(" ") { it.name }
-    }
-
-    fun getFamilyTreeMembers(): String
-    {
-        return "Members: " + members.joinToString(" ") { it.name }
-    }
-
-    fun getFamilyTreeFirstChild(): User
-    {
-        return this.family_first_child
-    }
-
-    /// TO_CHANGE FUNCTIONS FROM CHILDCLASS
-
-
-    //Make a User which is in the Family Tree Members list an Administrator of that Family Tree
-    fun makeUserAdministrator(userID_Of_Inviter : Int,UserID_Of_Invited : Int, session : Session) : FamilyActionResult {
-        if (session.user_ID != user_owner_of_data.user_ID) return FamilyActionResult.UNAUTHORIZED
-        val member = family_tree.family_tree_members.find { it.user_ID == userID } ?: return FamilyActionResult.NOT_IN_TREE
-        return family_tree.addFamilyTreeAdmin(member, session)
-    }
-
-    // // Basic invite of somebody regardless Child or Parent to the Family Tree Member lists which means they have no Administrator rights
-    // // FIX 1 + 2 + 3: sends an INVITE (the person joins only after accepting) and the acting user comes from the Session.
-    // // The rights check (owner or admin) happens inside FamilyTree.inviteToFamily, so it can't be skipped.
-    // fun inviteMemberToFamilyTree(userID : Int, family_tree : FamilyTree, session : Session) : FamilyActionResult {
-    //     if (session.user_ID != user_owner_of_data.user_ID) {
-    //         println("You can only act from your own account.")
-    //         return FamilyActionResult.UNAUTHORIZED
-    //     }
-    //     val invited_person = searchForUserInDatabase(userID)
-    //     val result = family_tree.inviteToFamily(invited_person, FamilyInviteRole.MEMBER, session)
-    //     if (result == FamilyActionResult.SUCCESS) {
-    //         println("The person ${invited_person.getUserUserName()} has been invited to familytree : ${family_tree.family_tree_name}")
-    //     } else {
-    //         println("Invite did not get through: $result")
-    //     }
-    //     return result
-    // }
-    
-    /////   TO_CHANGE FUNCTIONS FROM ParentClass
 }
