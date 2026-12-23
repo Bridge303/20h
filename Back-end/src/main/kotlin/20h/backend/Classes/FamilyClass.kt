@@ -3,11 +3,11 @@ import Functions.*
 import Security.Session
 import java.time.Instant
 
+
 enum class FamilyActionResult {
     SUCCESS,
     UNAUTHORIZED,
-    //
-    //
+    USER_NOT_FOUND,
     ALREADY_EXISTS,
     INVITE_ALREADY_PENDING,
     NO_PENDING_INVITE,
@@ -18,7 +18,6 @@ enum class FamilyActionResult {
 enum class FamilyInviteRole {
     MEMBER,         // can see the family (and locations), no admin rights
     ADMIN,          // must be a PARENT
-    EXTRA_CHILD     // must be a CHILD (care receiver)
 }
 
 data class FamilyInvite(
@@ -46,7 +45,6 @@ class FamilyTree(
     // Read-only copies for everyone else. Changing these copies does nothing to the family.
     val family_tree_administrator: List<User> get() = administrators.toList()
     val family_tree_members: List<User> get() = members.toList()
-    val family_extra_childs: List<User> get() = extra_childs.toList()
     val pending_invites: List<FamilyInvite> get() = pending_invites_list.toList()
 
     // Getters Made Into STRING OUTPUTS
@@ -57,7 +55,7 @@ class FamilyTree(
 
     // ALL users in a FamilyTree
     val all_family_users: List<User>
-        get() = listOf(family_first_child) + extra_childs + administrators + members
+        get() = listOf(family_first_child) + administrators + members
 
     init {  println("Your FamilyTree : $family_tree_name has been made ")   }
 
@@ -113,7 +111,6 @@ class FamilyTree(
         when (invite.role) {
             FamilyInviteRole.MEMBER -> members.add(invite.invited_person)
             FamilyInviteRole.ADMIN -> administrators.add(invite.invited_person)
-            FamilyInviteRole.EXTRA_CHILD -> extra_childs.add(invite.invited_person)
         }
         println("${invite.invited_person.name} has joined your FamilyTree : $family_tree_name")
         return FamilyActionResult.SUCCESS
