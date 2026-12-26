@@ -1,115 +1,127 @@
 import Classes.*
 import Security.PasswordHasher
+import Security.Session
 import Security.SessionStore
+import java.time.Instant
 import kotlin.test.*
 
-// Tests for the security fixes. Run with: ./gradlew test
+// Tests for the security rules: who is NOT allowed to do something.
+// Run with: .\gradlew test
 
-private fun makeUser(id: Int, role: UserRole) = User(
-    name = "User$id",
-    user_name = "user$id",
-    password_hash = PasswordHasher.hash("test-password-$id".toCharArray()),
-    email = "user$id@example.com",
-    phone_number = "+3240000000$id",
-    user_ID = id,
-    user_role = role
-)
-
-private fun sessionFor(user: User) = SessionStore.findSession(SessionStore.createSession(user.user_ID))!!
-
-class FamilyTreeListProtectionTest {          // FIX 1
+class FamilyTreeListProtectionTest {
 
     @Test
-    fun `changing the returned member list does not change the family`() {
-        val owner = makeUser(1, UserRole.CHILD)
-        val tree = FamilyTree(owner)
-        val copy = tree.family_tree_members as? MutableList<User>
-        // The getter returns a fresh copy, so even forcing a cast and adding does nothing to the real family
-        copy?.add(makeUser(2, UserRole.PARENT))
-        assertTrue(tree.family_tree_members.isEmpty())
-        assertFalse(tree.isInTree(2))
+    fun `changing the returned lists does not change the family`() {
+        val tree = FamilyTree(
+            makeUser(1),
+            family_tree_administrator_par = listOf(makeUser(2), makeUser(3)),
+            family_tree_members_par = listOf(makeUser(4), makeUser(5))
+        )
+        // Force the read-only lists back to mutable ones and add a stranger
+        (tree.family_tree_members as MutableList<User>).add(makeUser(99))
+        (tree.family_tree_administrator as MutableList<User>).add(makeUser(99))
+
+        assertFalse(tree.isInTree(99))
+        assertFalse(tree.isAdministrator(99))
     }
 
     @Test
-    fun `list passed to the constructor can not be edited afterwards`() {
-        val owner = makeUser(1, UserRole.CHILD)
+    fun `lists passed to the constructor can not be edited afterwards`() {
         val startMembers = mutableListOf<User>()
-        val tree = FamilyTree(owner, family_tree_members_par = startMembers)
-        startMembers.add(makeUser(3, UserRole.PARENT))
+        val startAdmins = mutableListOf<User>()
+        val tree = FamilyTree(makeUser(1), startAdmins, startMembers)
+
+        startMembers.add(makeUser(2))
+        startAdmins.add(makeUser(3))
+
+        assertFalse(tree.isInTree(2))
         assertFalse(tree.isInTree(3))
     }
 }
 
-class FamilyInviteTest {                      // FIX 2 + 3
+class FamilyRightsTest {
 
-    @Test
-    fun `invited person is not in the family until they accept`() {
-        val owner = makeUser(10, UserRole.CHILD)
-        val parent = makeUser(11, UserRole.PARENT)
-        val tree = FamilyTree(owner)
-
-        assertEquals(FamilyActionResult.SUCCESS, tree.inviteToFamily(parent, FamilyInviteRole.MEMBER, sessionFor(owner)))
-        assertFalse(tree.isInTree(parent.user_ID))
-        assertFalse(tree.canSeeLocations(parent.user_ID))
-
-        assertEquals(FamilyActionResult.SUCCESS, tree.acceptInvite(sessionFor(parent)))
-        assertTrue(tree.isInTree(parent.user_ID))
-        assertTrue(tree.canSeeLocations(parent.user_ID))
-    }
+    private val owner = makeUser(1)
+    private val admin = makeUser(2)
+    private val member = makeUser(3)
+    private val outsider = makeUser(4)
+    private val friend = makeUser(5)
+    private val tree = FamilyTree(owner, listOf(admin), listOf(member))   // new for every test
 
     @Test
     fun `outsider can not invite people`() {
-        val owner = makeUser(20, UserRole.CHILD)
-        val outsider = makeUser(21, UserRole.PARENT)
-        val friend = makeUser(22, UserRole.PARENT)
-        val tree = FamilyTree(owner)
-
         assertEquals(FamilyActionResult.UNAUTHORIZED, tree.inviteToFamily(friend, FamilyInviteRole.MEMBER, sessionFor(outsider)))
         assertTrue(tree.pending_invites.isEmpty())
     }
 
     @Test
-    fun `someone else can not accept an invite for the invited person`() {
-        val owner = makeUser(30, UserRole.CHILD)
-        val invited = makeUser(31, UserRole.PARENT)
-        val attacker = makeUser(32, UserRole.PARENT)
-        val tree = FamilyTree(owner)
-        tree.inviteToFamily(invited, FamilyInviteRole.MEMBER, sessionFor(owner))
+    fun `normal member can not invite people`() {
+        assertEquals(FamilyActionResult.UNAUTHORIZED, tree.inviteToFamily(friend, FamilyInviteRole.MEMBER, sessionFor(member)))
+        assertTrue(tree.pending_invites.isEmpty())
+    }
 
-        assertEquals(FamilyActionResult.NO_PENDING_INVITE, tree.acceptInvite(sessionFor(attacker)))
-        assertFalse(tree.isInTree(attacker.user_ID))
-        assertFalse(tree.isInTree(invited.user_ID))
+    // The rights check comes before the database search, so this works without MySQL
+    @Test
+    fun `outsider can not invite by user ID`() {
+        assertEquals(FamilyActionResult.UNAUTHORIZED, tree.inviteMemberToFamilyTree(friend.user_ID, sessionFor(outsider)))
     }
 
     @Test
-    fun `wrapper refuses a session that belongs to someone else`() {
-        val owner = makeUser(40, UserRole.CHILD)
-        owner.changeUserRole(UserRole.CHILD)
-        val other = makeUser(41, UserRole.PARENT)
-        val tree = owner.childData!!.getAllChildFamilys().first()
-
-        // `other` tries to act as `owner` by calling owner's function with their own session
-        assertEquals(FamilyActionResult.UNAUTHORIZED, owner.childData!!.inviteMemberToFamilyTree(99, tree, sessionFor(other)))
+    fun `normal member can not make themselves admin`() {
+        assertEquals(FamilyActionResult.UNAUTHORIZED, tree.makeUserAdministrator(member.user_ID, sessionFor(member)))
+        assertFalse(tree.isAdministrator(member.user_ID))
     }
 
     @Test
-    fun `only parents can be invited as admin`() {
-        val owner = makeUser(50, UserRole.CHILD)
-        val child = makeUser(51, UserRole.CHILD)
-        val tree = FamilyTree(owner)
-        assertEquals(FamilyActionResult.USER_NOT_PARENT, tree.inviteToFamily(child, FamilyInviteRole.ADMIN, sessionFor(owner)))
+    fun `outsider can not make a member admin`() {
+        assertEquals(FamilyActionResult.UNAUTHORIZED, tree.makeUserAdministrator(member.user_ID, sessionFor(outsider)))
+        assertFalse(tree.isAdministrator(member.user_ID))
     }
 
     @Test
-    fun `admin can only be given to someone who already joined`() {
-        val owner = makeUser(60, UserRole.CHILD)
-        val parent = makeUser(61, UserRole.PARENT)
-        val tree = FamilyTree(owner)
-        assertEquals(FamilyActionResult.NOT_IN_TREE, tree.addFamilyTreeAdmin(parent, sessionFor(owner)))
+    fun `admin of another family has no rights here`() {
+        FamilyTree(friend, listOf(outsider))      // outsider is admin, but of friend's family
+        assertFalse(tree.canManageFamily(outsider.user_ID))
+        assertEquals(FamilyActionResult.UNAUTHORIZED, tree.makeUserAdministrator(member.user_ID, sessionFor(outsider)))
+    }
+
+    @Test
+    fun `normal member can not cancel an invite`() {
+        tree.inviteToFamily(friend, FamilyInviteRole.MEMBER, sessionFor(owner))
+        assertEquals(FamilyActionResult.UNAUTHORIZED, tree.cancelInvite(friend.user_ID, sessionFor(member)))
+        assertEquals(1, tree.pending_invites.size)
+    }
+
+    @Test
+    fun `someone else can not accept or decline an invite`() {
+        tree.inviteToFamily(friend, FamilyInviteRole.MEMBER, sessionFor(owner))
+
+        assertEquals(FamilyActionResult.NO_PENDING_INVITE, tree.acceptInvite(sessionFor(outsider)))
+        assertEquals(FamilyActionResult.NO_PENDING_INVITE, tree.declineInvite(sessionFor(outsider)))
+        assertFalse(tree.isInTree(outsider.user_ID))
+        assertFalse(tree.isInTree(friend.user_ID))
+        assertEquals(1, tree.pending_invites.size)
+    }
+
+    @Test
+    fun `only people in the family can see locations`() {
+        assertTrue(tree.canSeeLocations(owner.user_ID))
+        assertTrue(tree.canSeeLocations(admin.user_ID))
+        assertTrue(tree.canSeeLocations(member.user_ID))
+        assertFalse(tree.canSeeLocations(outsider.user_ID))
+    }
+
+    @Test
+    fun `invited person can not see locations until they accept`() {
+        tree.inviteToFamily(friend, FamilyInviteRole.MEMBER, sessionFor(owner))
+        assertFalse(tree.canSeeLocations(friend.user_ID))
+
+        tree.acceptInvite(sessionFor(friend))
+        assertTrue(tree.canSeeLocations(friend.user_ID))
     }
 }
 
-class PasswordAndIdentityTest {               // FIX 4 + 5
+class PasswordAndSessionTest {
 
     @Test
     fun `password hash verifies the right password only`() {
@@ -121,23 +133,32 @@ class PasswordAndIdentityTest {               // FIX 4 + 5
     }
 
     @Test
-    fun `same password gives a different hash each time (salt)`() {
+    fun `same password gives a different hash each time`() {
         assertNotEquals(PasswordHasher.hash("abc".toCharArray()), PasswordHasher.hash("abc".toCharArray()))
     }
 
     @Test
-    fun `two objects with the same ID count as the same user`() {
-        val owner = makeUser(70, UserRole.CHILD)
-        val adminLoadedEarlier = makeUser(71, UserRole.PARENT)
-        val adminLoadedNow = makeUser(71, UserRole.PARENT)   // same person, new object (like a fresh DB load)
-        val tree = FamilyTree(owner, family_tree_administrator_par = listOf(adminLoadedEarlier))
-
-        assertEquals(adminLoadedEarlier, adminLoadedNow)
-        assertTrue(tree.canManageFamily(adminLoadedNow.user_ID))
+    fun `token gives back the session of the right user`() {
+        val token = SessionStore.createSession(700)
+        assertEquals(700, SessionStore.findSession(token)?.user_ID)
     }
 
     @Test
     fun `unknown token gives no session`() {
         assertNull(SessionStore.findSession("not-a-real-token"))
+    }
+
+    @Test
+    fun `token stops working after logout`() {
+        val token = SessionStore.createSession(701)
+        SessionStore.endSession(token)
+        assertNull(SessionStore.findSession(token))
+    }
+
+    @Test
+    fun `session expires after its end time`() {
+        val now = Instant.now()
+        assertTrue(Session(702, now.minusSeconds(1)).isExpired(now))
+        assertFalse(Session(702, now.plusSeconds(60)).isExpired(now))
     }
 }
