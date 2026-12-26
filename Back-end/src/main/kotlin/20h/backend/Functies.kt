@@ -42,7 +42,7 @@ fun changeTimeAlert() {
     // pass
 }
 
-// Checks if the user is in the given tree so it doesnt accidently change stuff when not in tree (safety check aswel)
+// Checks if the user is in the given tree so it doesn't accidently change stuff when not in tree (safety check aswel)
 fun checkIfUserIsInTree(user : User, family_tree : FamilyTree) : Boolean {
     return family_tree.isInTree(user.user_ID)
 }
@@ -61,7 +61,7 @@ fun searchForUserInDatabase(userID : Int) : User? {
     )
 }
 
-// makes a tree for the Child       // Make sure that it doesnt need more information then possibly given upon creation for User.CHILD Init function
+// makes a tree for the Child       // Make sure that it doesn't need more information than possibly given upon creation for User.CHILD Init function
 fun childMakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
     var thisUsersFamilyTree = FamilyTree(
         family_first_child = user_making_the_tree,

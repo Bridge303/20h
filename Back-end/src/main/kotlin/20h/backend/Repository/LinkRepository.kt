@@ -99,7 +99,7 @@ object LinkRepository {
         supervisorId = getLong("supervisor_id"),
         supervisedId = getLong("supervised_id"),
         requestedBy = getLong("requested_by"),
-        status = statusEnum.valueOf(getString("status")),
+        status = LinkStatus.valueOf(getString("status")),
         canSeeLocation = getBoolean("can_see_location"),
         getsAlerts = getBoolean("gets_alerts"),
         inactivityThreshold = getInt("inactivity_threshold_hours"),

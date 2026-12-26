@@ -37,7 +37,7 @@ object LocationRepository {
                 stmt.executeUpdate()
                 stmt.generatedKeys.use { keys ->
                     keys.next()
-                    keys.getLong(1) // double check
+                    keys.getLong(1)
                 }
             }
         }
