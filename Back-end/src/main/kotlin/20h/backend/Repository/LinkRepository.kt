@@ -78,6 +78,23 @@ object LinkRepository {
         }
     }
 
+    // Changes after how many hours without movement this supervisor gets an alert.
+    fun setInactivityThreshold(supervisorId: Long, supervisedId: Long, changedBy: Long, hours: Int): Boolean {
+        require(changedBy == supervisorId) { "Only the supervisor can change the hours" }
+        require(hours in 1..72) { "Hours must be between 1 and 72" }
+
+        val sql = "UPDATE links SET inactivity_threshold_hours = ? WHERE supervisor_id = ? AND supervised_id = ? AND status = 'accepted'"
+
+        return DatabaseConnection.withConnection { conn ->
+            conn.prepareStatement(sql).use { stmt ->
+                stmt.setInt(1, hours)
+                stmt.setLong(2, supervisorId)
+                stmt.setLong(3, supervisedId)
+                stmt.executeUpdate() == 1
+            }
+        }
+    }
+
     private fun ResultSet.toLinkRow() = LinkRow(
         supervisorId = getLong("supervisor_id"),
         supervisedId = getLong("supervised_id"),

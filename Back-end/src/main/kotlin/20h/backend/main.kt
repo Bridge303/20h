@@ -1,8 +1,12 @@
 import Classes.*
+import Functions.*
 import Security.PasswordHasher
 import Database.DatabaseConnection
+import Repository.LocationRepository
 import Repository.AccountRepository
 import Repository.LinkRepository
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 
 // Makes an account with a new email every run, so you can run this as often as you want
 fun makeTestAccount(name: String): Long = AccountRepository.create(
@@ -74,4 +78,41 @@ fun main() {
 
     println("16. Ben turns it on himself, expect IllegalArgumentException")
     expectError { LinkRepository.setLocationSharing(ben, grandma, changedBy = ben, enabled = true) }
+
+    //
+
+    val now = LocalDateTime.now(ZoneOffset.UTC)
+
+    LocationRepository.create(grandma, 50.8, 4.5, null, now.minusHours(21))
+    println("17. expect [$ben]: ${alertWhenNoActivityDetected(grandma)}")
+
+    LocationRepository.create(grandma, 50.8, 4.5, null, now)
+    println("18. grandma moved, expect []: ${alertWhenNoActivityDetected(grandma)}")
+
+    LocationRepository.create(ben, 50.8, 4.5, null, now.minusHours(21))
+    println("19. Ben never accepted grandma's request, expect []: ${alertWhenNoActivityDetected(ben)}")
+
+    val mom = makeTestAccount("Mom")
+    LinkRepository.request(mom, grandma, requestedBy = mom)
+    LinkRepository.accept(mom, grandma, acceptedBy = grandma)
+    println("20. mom picks 12 hours, expect true: ${LinkRepository.setInactivityThreshold(mom, grandma, changedBy = mom, hours = 12)}")
+
+    val lucas = makeTestAccount("Lucas")
+    LinkRepository.request(mom, lucas, requestedBy = mom)
+    LinkRepository.accept(mom, lucas, acceptedBy = lucas)
+    LinkRepository.setInactivityThreshold(mom, lucas, changedBy = mom, hours = 12)
+    LinkRepository.request(ben, lucas, requestedBy = ben)
+    LinkRepository.accept(ben, lucas, acceptedBy = lucas)
+
+    LocationRepository.create(lucas, 50.8, 4.5, null, now.minusHours(15))
+    println("21. 15 hours, expect only mom [$mom]: ${alertWhenNoActivityDetected(lucas)}")
+
+    LocationRepository.create(lucas, 50.8, 4.5, null, now.minusHours(13))
+    println("22. 13 hours, still only mom [$mom]: ${alertWhenNoActivityDetected(lucas)}")
+
+
+    //setInactivityThreshold tests:
+
+    println("23. grandma changes mom's hours, expect IllegalArgumentException")
+    expectError { LinkRepository.setInactivityThreshold(mom, grandma, changedBy = grandma, hours = 48) }
 }

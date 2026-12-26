@@ -1,9 +1,9 @@
 package Functions
 import Classes.*
 import Security.PasswordHasher
-import Security.Session
 import Security.SessionStore
 import Repository.AccountRepository
+import Repository.LinkRepository
 import Repository.LocationRepository
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -73,13 +73,13 @@ fun childMakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
 // server sided Alert to ping the family members
 // Different type of alerts :
 
-fun checkActivity(accountId: Long): ActivityStatus {
+fun checkActivity(accountId: Long, thresholdHours: Int): ActivityStatus  {
     val latest = LocationRepository.findByAccountId(accountId)
     if (latest == null) {
         return ActivityStatus.NEVER_SENT
     }
 
-    val limit = LocalDateTime.now(ZoneOffset.UTC).minusHours(20)
+    val limit = LocalDateTime.now(ZoneOffset.UTC).minusHours(thresholdHours.toLong())
     if (latest.recordedAt < limit) {
         return ActivityStatus.INACTIVE
     }
@@ -87,12 +87,18 @@ fun checkActivity(accountId: Long): ActivityStatus {
     return ActivityStatus.FINE
 }
 
-// When there is no movement or recent activity on the phone or other (devices???)
-fun alertWhenNoActivityDetected(accountId: Long) {
-    val status = checkActivity(accountId)
-    if (status == ActivityStatus.INACTIVE) {
-        println("ALERT: no activity for account $accountId ")
+// Alerts every supervisor whose own time limit has passed. Returns who got an alert.
+fun alertWhenNoActivityDetected(accountId: Long): List<Long> {
+    val alerted = mutableListOf<Long>()
+    for (link in LinkRepository.findSupervisorsOf(accountId)) {  // one round per accepted supervisor (checks every row in the database)
+        if (!link.getsAlerts) continue        // skips supervisors who turned alerts off.
+        val status = checkActivity(accountId, link.inactivityThreshold)
+        if (status == ActivityStatus.INACTIVE) {
+            println("ALERT to ${link.supervisorId}: no activity for account $accountId")
+            alerted.add(link.supervisorId)
+        }
     }
+    return alerted
 }
 
 // When there is simply no connection with the phone (It gives back no connection like : dead battery, broken phone, no internet....)
