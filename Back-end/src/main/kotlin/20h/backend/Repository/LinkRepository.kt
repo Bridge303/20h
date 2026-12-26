@@ -2,7 +2,6 @@ package Repository
 
 import Database.DatabaseConnection
 import java.sql.ResultSet
-import java.sql.Statement
 import java.time.LocalDateTime
 
 object LinkRepository {
@@ -10,48 +9,75 @@ object LinkRepository {
     private const val COLUMNS =
         "supervisor_id, supervised_id, requested_by, status, can_see_location, gets_alerts, inactivity_threshold_hours, requested_at, accepted_at"
 
-    fun findById(id: Long): LinkRow? = DatabaseConnection.withConnection { conn ->
-        conn.prepareStatement("SELECT $COLUMNS FROM links WHERE id = ?").use { st ->
-            st.setLong(1, id)
-            st.executeQuery().use { rs -> if (rs.next()) rs.toLinkRow() else null }
-        }
-    }
-
     fun findSupervisorsOf(supervisedId: Long): List<LinkRow> = DatabaseConnection.withConnection { conn ->
-        conn.prepareStatement("SELECT $COLUMNS FROM links WHERE supervisor_id ").use { st ->
+        conn.prepareStatement("SELECT $COLUMNS FROM links WHERE supervised_id = ? AND status = 'accepted'").use { st ->
             st.setLong(1, supervisedId)
             st.executeQuery().use { rs ->
                 val links = mutableListOf<LinkRow>()
-                while (rs.next()) links.add()
+                while (rs.next()) links.add(rs.toLinkRow())
                 links
             }
         }
     }
 
-    fun create(supervisorId: Long, supervisedId: Long, requestedBy: Long, status: statusEnum, canSeeLocation: Boolean, getsAlerts: Boolean, inactivityThreshold: Int, requestedAt: LocalDateTime, acceptedAt: LocalDateTime?): Long {
-        val sql = "INSERT INTO links (supervisor_id, supervised_id, requested_by, status, can_see_location, gets_alerts, inactivity_threshold_hours, requested_at, accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    // Saves a new link request. It stays pending until the other person accepts.
+    fun request(supervisorId: Long, supervisedId: Long, requestedBy: Long) {
+        require(supervisorId != supervisedId) { "You can't supervise yourself" }
+        require(requestedBy == supervisorId || requestedBy == supervisedId) { "Only one of the two people can request this link" }
 
-        return DatabaseConnection.withConnection { conn ->
-            conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS).use { stmt ->
+        val sql = "INSERT INTO links (supervisor_id, supervised_id, requested_by) VALUES (?, ?, ?)"
+
+        DatabaseConnection.withConnection { conn ->
+            conn.prepareStatement(sql).use { stmt ->
                 stmt.setLong(1, supervisorId)
                 stmt.setLong(2, supervisedId)
                 stmt.setLong(3, requestedBy)
-                stmt.setObject(4, status)
-                stmt.setBoolean(5, canSeeLocation)
-                stmt.setBoolean(6, getsAlerts)
-                stmt.setInt(7, inactivityThreshold)
-                stmt.setObject(8, requestedAt)
-                stmt.setObject(9, acceptedAt)
                 stmt.executeUpdate()
-                stmt.generatedKeys.use { keys ->
-                    keys.next()
-                    keys.getLong(1) // double check
-                }
             }
         }
     }
 
-    // Turns the CURRENT row of a result into an AccountRow. Shared by every SELECT above.
+    // Accepts a pending request. Returns false if there was nothing to accept.
+    fun accept(supervisorId: Long, supervisedId: Long, acceptedBy: Long): Boolean {
+        require(acceptedBy == supervisorId || acceptedBy == supervisedId) { "Only one of the two people can accept this link" }
+
+        val sql = "UPDATE links SET status = 'accepted', accepted_at = CURRENT_TIMESTAMP " +
+                "WHERE supervisor_id = ? AND supervised_id = ? AND status = 'pending' AND requested_by <> ?" // makes sure that the user can't accept his own request.
+
+        return DatabaseConnection.withConnection { conn ->
+            conn.prepareStatement(sql).use { stmt ->
+                stmt.setLong(1, supervisorId)
+                stmt.setLong(2, supervisedId)
+                stmt.setLong(3, acceptedBy)
+                stmt.executeUpdate() == 1
+            }
+        }
+    }
+
+    // True only if the link is accepted AND location sharing is turned on.
+    fun canSeeLocation(supervisorId: Long, supervisedId: Long): Boolean = DatabaseConnection.withConnection { conn ->
+        conn.prepareStatement("SELECT 1 FROM links WHERE supervisor_id = ? AND supervised_id = ? AND status = 'accepted' AND can_see_location = 1").use { st ->
+            st.setLong(1, supervisorId)
+            st.setLong(2, supervisedId)
+            st.executeQuery().use { rs -> rs.next() }
+        }
+    }
+
+    fun setLocationSharing(supervisorId: Long, supervisedId: Long, changedBy: Long, enabled: Boolean): Boolean {
+        require(changedBy == supervisedId) { "Only the supervised user can turn location sharing on" }
+
+        val sql = "UPDATE links SET can_see_location = ? WHERE supervisor_id = ? AND supervised_id = ? AND status = 'accepted'"
+
+        return DatabaseConnection.withConnection { conn ->
+            conn.prepareStatement(sql).use { stmt ->
+                stmt.setBoolean(1, enabled)
+                stmt.setLong(2, supervisorId)
+                stmt.setLong(3, supervisedId)
+                stmt.executeUpdate() == 1
+            }
+        }
+    }
+
     private fun ResultSet.toLinkRow() = LinkRow(
         supervisorId = getLong("supervisor_id"),
         supervisedId = getLong("supervised_id"),
@@ -60,7 +86,7 @@ object LinkRepository {
         canSeeLocation = getBoolean("can_see_location"),
         getsAlerts = getBoolean("gets_alerts"),
         inactivityThreshold = getInt("inactivity_threshold_hours"),
-        requestedAt = getObject("recorded_at", LocalDateTime::class.java),
-        acceptedAt = getObject("recorded_at", LocalDateTime::class.java)
+        requestedAt = getObject("requested_at", LocalDateTime::class.java),
+        acceptedAt = getObject("accepted_at", LocalDateTime::class.java)
     )
 }
