@@ -7,7 +7,6 @@ data class AccountRow(
     val email: String,
     val phone: String,
     val passwordHash: String,
-    val isChild: Boolean,
     val emergencyContactName: String?,
     val emergencyContactPhone: String?
 )
