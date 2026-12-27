@@ -16,8 +16,8 @@ enum class FamilyActionResult {
 
 // Which place in the family an invited person gets once they ACCEPT
 enum class FamilyInviteRole {
-    MEMBER,         // can see the family (and locations), no admin rights
-    ADMIN,          // must be a PARENT
+    MEMBER,         // can see the family, no admin rights
+    ADMIN,          // must be a Supervisor
 }
 
 data class FamilyInvite(
@@ -72,10 +72,6 @@ class FamilyTree(
     fun canManageFamily(user_ID: Int): Boolean = isOwner(user_ID) || isAdministrator(user_ID)
 
     fun isInTree(user_ID: Int): Boolean = all_family_users.any { it.user_ID == user_ID }
-
-    // Use this check before EVERY location request: only people in the family may see locations
-    fun canSeeLocations(viewer_ID: Int): Boolean = isInTree(viewer_ID)
-
 
     /// INVITES ( nobody is added without accepting )
 

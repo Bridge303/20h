@@ -5,6 +5,7 @@ import Security.SessionStore
 import Repository.AccountRepository
 import Repository.LinkRepository
 import Repository.LocationRepository
+import Repository.LocationRow
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
@@ -26,15 +27,10 @@ fun getNewLocation(user : User) : Location {
     return locationExmple
 }
 
-// Check latest given location by server
-fun checkLatestLocation(user : User) : Location{
-    // pass
-    var locationExmple = Location(
-        1.21,
-        1.21,
-        1.23
-    )
-    return locationExmple
+// Latest location of someone, only if the viewer is allowed to see it
+fun checkLatestLocation(viewerId: Long, supervisedId: Long): LocationRow? {
+    if (!LinkRepository.canSeeLocation(viewerId, supervisedId)) return null
+    return LocationRepository.findByAccountId(supervisedId)
 }
 
 // change the timer for when the sever should ping 
@@ -61,8 +57,8 @@ fun searchForUserInDatabase(userID : Int) : User? {
     )
 }
 
-// makes a tree for the Child       // Make sure that it doesn't need more information than possibly given upon creation for User.CHILD Init function
-fun childMakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
+// makes a tree       // Make sure that it doesn't need more information than possibly given upon creation Init function
+fun MakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
     var thisUsersFamilyTree = FamilyTree(
         family_first_child = user_making_the_tree,
         family_tree_administrator_par = mutableListOf(),

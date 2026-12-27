@@ -78,8 +78,6 @@ class User(
     fun changeUserPhoneNumber(){
 
     }
-    
-    //// TO_CHANGE FUNCTIONS FROM PARENTDATA/CHILDDATA
 
     fun acceptInviteToFamilyTree(given_familytree : FamilyTree, session : Session) : FamilyActionResult {
         if (!isOwnSession(session)) return FamilyActionResult.UNAUTHORIZED

@@ -64,19 +64,12 @@ fun main() {
 
 
     //Set location sharing tests:
+    println("13. location is off, expect false: ${LinkRepository.canSeeLocation(ben, grandma)}")
+    println("14. grandma turns it on, expect true: ${LinkRepository.setLocationSharing(ben, grandma, changedBy = grandma, enabled = true)}")
+    println("15. now expect true: ${LinkRepository.canSeeLocation(ben, grandma)}")
+    println("16. other way around, expect false: ${LinkRepository.canSeeLocation(grandma, ben)}")
 
-    println("7. Ben accepts his own request, expect false: ${LinkRepository.accept(ben, grandma, acceptedBy = ben)}")
-    println("8. still 0 supervisors: ${LinkRepository.findSupervisorsOf(grandma).size}")
-    println("9. grandma accepts, expect true: ${LinkRepository.accept(ben, grandma, acceptedBy = grandma)}")
-    println("10. now 1 supervisor: ${LinkRepository.findSupervisorsOf(grandma).size}")
-    println("11. grandma accepts again, expect false: ${LinkRepository.accept(ben, grandma, acceptedBy = grandma)}")
-
-    println("12. location is off, expect false: ${LinkRepository.canSeeLocation(ben, grandma)}")
-    println("13. grandma turns it on, expect true: ${LinkRepository.setLocationSharing(ben, grandma, changedBy = grandma, enabled = true)}")
-    println("14. now expect true: ${LinkRepository.canSeeLocation(ben, grandma)}")
-    println("15. other way around, expect false: ${LinkRepository.canSeeLocation(grandma, ben)}")
-
-    println("16. Ben turns it on himself, expect IllegalArgumentException")
+    println("17. Ben turns it on himself, expect IllegalArgumentException")
     expectError { LinkRepository.setLocationSharing(ben, grandma, changedBy = ben, enabled = true) }
 
     //
@@ -84,18 +77,18 @@ fun main() {
     val now = LocalDateTime.now(ZoneOffset.UTC)
 
     LocationRepository.create(grandma, 50.8, 4.5, null, now.minusHours(21))
-    println("17. expect [$ben]: ${alertWhenNoActivityDetected(grandma)}")
+    println("18. expect [$ben]: ${alertWhenNoActivityDetected(grandma)}")
 
     LocationRepository.create(grandma, 50.8, 4.5, null, now)
-    println("18. grandma moved, expect []: ${alertWhenNoActivityDetected(grandma)}")
+    println("19. grandma moved, expect []: ${alertWhenNoActivityDetected(grandma)}")
 
     LocationRepository.create(ben, 50.8, 4.5, null, now.minusHours(21))
-    println("19. Ben never accepted grandma's request, expect []: ${alertWhenNoActivityDetected(ben)}")
+    println("20. Ben never accepted grandma's request, expect []: ${alertWhenNoActivityDetected(ben)}")
 
     val mom = makeTestAccount("Mom")
     LinkRepository.request(mom, grandma, requestedBy = mom)
     LinkRepository.accept(mom, grandma, acceptedBy = grandma)
-    println("20. mom picks 12 hours, expect true: ${LinkRepository.setInactivityThreshold(mom, grandma, changedBy = mom, hours = 12)}")
+    println("21. mom picks 12 hours, expect true: ${LinkRepository.setInactivityThreshold(mom, grandma, changedBy = mom, hours = 12)}")
 
     val lucas = makeTestAccount("Lucas")
     LinkRepository.request(mom, lucas, requestedBy = mom)
@@ -105,14 +98,20 @@ fun main() {
     LinkRepository.accept(ben, lucas, acceptedBy = lucas)
 
     LocationRepository.create(lucas, 50.8, 4.5, null, now.minusHours(15))
-    println("21. 15 hours, expect only mom [$mom]: ${alertWhenNoActivityDetected(lucas)}")
+    println("22. 15 hours, expect only mom [$mom]: ${alertWhenNoActivityDetected(lucas)}")
 
     LocationRepository.create(lucas, 50.8, 4.5, null, now.minusHours(13))
-    println("22. 13 hours, still only mom [$mom]: ${alertWhenNoActivityDetected(lucas)}")
+    println("23. 13 hours, still only mom [$mom]: ${alertWhenNoActivityDetected(lucas)}")
 
 
     //setInactivityThreshold tests:
 
-    println("23. grandma changes mom's hours, expect IllegalArgumentException")
+    println("24. grandma changes mom's hours, expect IllegalArgumentException")
     expectError { LinkRepository.setInactivityThreshold(mom, grandma, changedBy = grandma, hours = 48) }
+
+
+    //checkLatestLocation tests:
+
+    println("25. Ben may see grandma, expect a location: ${checkLatestLocation(ben, grandma)}")
+    println("26. stranger may not, expect null: ${checkLatestLocation(stranger, grandma)}")
 }

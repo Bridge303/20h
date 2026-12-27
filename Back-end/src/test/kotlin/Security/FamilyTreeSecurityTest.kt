@@ -50,20 +50,29 @@ class FamilyRightsTest {
 
     @Test
     fun `outsider can not invite people`() {
-        assertEquals(FamilyActionResult.UNAUTHORIZED, tree.inviteToFamily(friend, FamilyInviteRole.MEMBER, sessionFor(outsider)))
+        assertEquals(
+            FamilyActionResult.UNAUTHORIZED,
+            tree.inviteToFamily(friend, FamilyInviteRole.MEMBER, sessionFor(outsider))
+        )
         assertTrue(tree.pending_invites.isEmpty())
     }
 
     @Test
     fun `normal member can not invite people`() {
-        assertEquals(FamilyActionResult.UNAUTHORIZED, tree.inviteToFamily(friend, FamilyInviteRole.MEMBER, sessionFor(member)))
+        assertEquals(
+            FamilyActionResult.UNAUTHORIZED,
+            tree.inviteToFamily(friend, FamilyInviteRole.MEMBER, sessionFor(member))
+        )
         assertTrue(tree.pending_invites.isEmpty())
     }
 
     // The rights check comes before the database search, so this works without MySQL
     @Test
     fun `outsider can not invite by user ID`() {
-        assertEquals(FamilyActionResult.UNAUTHORIZED, tree.inviteMemberToFamilyTree(friend.user_ID, sessionFor(outsider)))
+        assertEquals(
+            FamilyActionResult.UNAUTHORIZED,
+            tree.inviteMemberToFamilyTree(friend.user_ID, sessionFor(outsider))
+        )
     }
 
     @Test
@@ -103,22 +112,7 @@ class FamilyRightsTest {
         assertEquals(1, tree.pending_invites.size)
     }
 
-    @Test
-    fun `only people in the family can see locations`() {
-        assertTrue(tree.canSeeLocations(owner.user_ID))
-        assertTrue(tree.canSeeLocations(admin.user_ID))
-        assertTrue(tree.canSeeLocations(member.user_ID))
-        assertFalse(tree.canSeeLocations(outsider.user_ID))
-    }
-
-    @Test
-    fun `invited person can not see locations until they accept`() {
-        tree.inviteToFamily(friend, FamilyInviteRole.MEMBER, sessionFor(owner))
-        assertFalse(tree.canSeeLocations(friend.user_ID))
-
-        tree.acceptInvite(sessionFor(friend))
-        assertTrue(tree.canSeeLocations(friend.user_ID))
-    }
+    //CanseeLocation tests were deleted because they used the old system. I added a location test in LinkSecurityTest.kt.
 }
 
 class PasswordAndSessionTest {
