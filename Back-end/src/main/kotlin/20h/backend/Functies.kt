@@ -1,10 +1,11 @@
 package Functions
 import Classes.*
 import Security.PasswordHasher
-import Security.Session
 import Security.SessionStore
 import Repository.AccountRepository
+import Repository.LinkRepository
 import Repository.LocationRepository
+import Repository.LocationRow
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
@@ -26,15 +27,10 @@ fun getNewLocation(user : User) : Location {
     return locationExmple
 }
 
-// Check latest given location by server
-fun checkLatestLocation(user : User) : Location{
-    // pass
-    var locationExmple = Location(
-        1.21,
-        1.21,
-        1.23
-    )
-    return locationExmple
+// Latest location of someone, only if the viewer is allowed to see it
+fun checkLatestLocation(viewerId: Long, supervisedId: Long): LocationRow? {
+    if (!LinkRepository.canSeeLocation(viewerId, supervisedId)) return null
+    return LocationRepository.findByAccountId(supervisedId)
 }
 
 // change the timer for when the sever should ping 
@@ -42,50 +38,30 @@ fun changeTimeAlert() {
     // pass
 }
 
-//  Check if is adminstrator so not everybody can just change settings
-fun checkIfUserIsAdminstratorOfTree(user : User, family_tree : FamilyTree) : Boolean{
-    return family_tree.isAdministrator(user.user_ID)
-}
-
-// Check if user is the "Child" Owner of a Tree 
-fun checkIfUserIsChildOwnerOfTree(user : User, family_tree : FamilyTree) : Boolean{
-    return family_tree.isOwner(user.user_ID)
-}
-
-    // Gives numbers from 1-X back and can see if User is (0)undefined, just (1)User, (2)Parent or (3) Child respectively
-fun checkUserSubClass(user : User) : UserRole{
-    var temp_user_UserRole = user.user_role
-    return temp_user_UserRole
-}
-
-// Checks if the user is in the given tree so it doesnt accidently change stuff when not in tree (safety check aswel)
+// Checks if the user is in the given tree so it doesn't accidently change stuff when not in tree (safety check aswel)
 fun checkIfUserIsInTree(user : User, family_tree : FamilyTree) : Boolean {
     return family_tree.isInTree(user.user_ID)
 }
 
+
 // Search for a user in database with given info and return the Object User itself
-// Search for a user in database with given info and return the Object User itself
-fun searchForUserInDatabase(userID : Int) : User{
-    //Simpel voor kleine tests te runnen
-    // TODO: load from the `accounts` table with a PreparedStatement (never build SQL with string concatenation)
-    val user1 = User(
-        "Name1",
-        "username1",
-        PasswordHasher.hash("124azeza".toCharArray()),   // test data: store only the hash
-        "emailofUserOne",
-        "+32412521523",
-        userID,
-        UserRole.CHILD
+fun searchForUserInDatabase(userID : Int) : User? {
+    val account = AccountRepository.findById(userID.toLong()) ?: return null
+    return User(
+        name = account.name,
+        user_name = account.name,     // the database has no username column yet
+        password_hash = account.passwordHash,
+        email = account.email,
+        phone_number = account.phone,
+        user_ID = account.id.toInt()
     )
-    return user1
 }
-// makes a tree for the Child       // Make sure that it doesnt need more information then possibly given upon creation for User.CHILD Init function
-fun childMakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
+
+// makes a tree       // Make sure that it doesn't need more information than possibly given upon creation Init function
+fun MakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
     var thisUsersFamilyTree = FamilyTree(
         family_first_child = user_making_the_tree,
-        family_extra_childs_par = mutableListOf(),
         family_tree_administrator_par = mutableListOf(),
-        family_tree_members_par = mutableListOf(),
         family_tree_name = "noname" // should be a request for a name 
     )
     return thisUsersFamilyTree
@@ -93,13 +69,13 @@ fun childMakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
 // server sided Alert to ping the family members
 // Different type of alerts :
 
-fun checkActivity(accountId: Long): ActivityStatus {
+fun checkActivity(accountId: Long, thresholdHours: Int): ActivityStatus  {
     val latest = LocationRepository.findByAccountId(accountId)
     if (latest == null) {
         return ActivityStatus.NEVER_SENT
     }
 
-    val limit = LocalDateTime.now(ZoneOffset.UTC).minusHours(20)
+    val limit = LocalDateTime.now(ZoneOffset.UTC).minusHours(thresholdHours.toLong())
     if (latest.recordedAt < limit) {
         return ActivityStatus.INACTIVE
     }
@@ -107,16 +83,22 @@ fun checkActivity(accountId: Long): ActivityStatus {
     return ActivityStatus.FINE
 }
 
-// When there is no movement or recent activity on the phone or other (devices???)
-fun alertWhenNoActivityDetected(accountId: Long) {
-    val status = checkActivity(accountId)
-    if (status == ActivityStatus.INACTIVE) {
-        println("ALERT: no activity for account $accountId ")
+// Alerts every supervisor whose own time limit has passed. Returns who got an alert.
+fun alertWhenNoActivityDetected(accountId: Long): List<Long> {
+    val alerted = mutableListOf<Long>()
+    for (link in LinkRepository.findSupervisorsOf(accountId)) {  // one round per accepted supervisor (checks every row in the database)
+        if (!link.getsAlerts) continue        // skips supervisors who turned alerts off.
+        val status = checkActivity(accountId, link.inactivityThreshold)
+        if (status == ActivityStatus.INACTIVE) {
+            println("ALERT to ${link.supervisorId}: no activity for account $accountId")
+            alerted.add(link.supervisorId)
+        }
     }
+    return alerted
 }
 
 // When there is simply no connection with the phone (It gives back no connection like : dead battery, broken phone, no internet....)
-fun alertWhenNoConnectionEstablishedWithElder(){
+fun alertWhenNoConnectionEstablishedWithUser(){
     //pass
 }
 
@@ -150,7 +132,7 @@ fun signUp() {
 
 // fun serverConnectionStatus() : ConnectionStatus{
 //     if (ConnectionStatus == PENDING) {
-//         println("You are still attempting connecting with the servers of the App")
+//         println("You are still attempting to connect with the servers of the App")
 //         return PENDING
 //     }
 //     if (ConnectionStatus == CONNECTED) {

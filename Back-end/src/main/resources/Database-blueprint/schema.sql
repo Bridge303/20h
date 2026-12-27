@@ -38,7 +38,6 @@ CREATE TABLE IF NOT EXISTS `accounts` (
     `email` varchar(254) NOT NULL,
     `phone` varchar(20) NOT NULL,
     `password_hash` varchar(255) NOT NULL,
-    `is_child` tinyint(1) NOT NULL DEFAULT '0',
     `emergency_contact_name` varchar(100) DEFAULT NULL,
     `emergency_contact_phone` varchar(20) DEFAULT NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -46,41 +45,23 @@ CREATE TABLE IF NOT EXISTS `accounts` (
     UNIQUE KEY `uq_accounts_email` (`email`) -- forces email to be unique, row chooses NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
---
--- Table structure for table `families`
---
-
--- families
-CREATE TABLE IF NOT EXISTS `families` (
-    `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-    `child_account_id` bigint unsigned NOT NULL,
-    `inactivity_threshold_hours` tinyint unsigned NOT NULL DEFAULT '20', -- default = 20
-    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (`id`),
-    UNIQUE KEY `uq_families_child` (`child_account_id`), -- a child can only be in one family
-    CONSTRAINT `fk_families_child` FOREIGN KEY (`child_account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
---
--- Table structure for table `family_parents`
---
-
--- family_parents
-CREATE TABLE IF NOT EXISTS `family_parents` (
-    `family_id` bigint unsigned NOT NULL,
-    `parent_account_id` bigint unsigned NOT NULL,
+-- links: one row = one person supervising one other person
+CREATE TABLE IF NOT EXISTS `links` (
+    `supervisor_id` bigint unsigned NOT NULL,
+    `supervised_id` bigint unsigned NOT NULL,
+    `requested_by` bigint unsigned NOT NULL,
     `status` enum('pending','accepted') NOT NULL DEFAULT 'pending',
+    `can_see_location` tinyint(1) NOT NULL DEFAULT '0',
+    `gets_alerts` tinyint(1) NOT NULL DEFAULT '1',
+    `inactivity_threshold_hours` tinyint unsigned NOT NULL DEFAULT '20',
     `requested_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `accepted_at` DATETIME NULL DEFAULT NULL,
-    PRIMARY KEY (`family_id`,`parent_account_id`),
-    KEY `index_family_parents_parent` (`parent_account_id`),
-    CONSTRAINT `fk_fp_family` FOREIGN KEY (`family_id`) REFERENCES `families` (`id`) ON DELETE CASCADE, -- deleting a family deletes its family_parents rows
-    CONSTRAINT `fk_fp_parent` FOREIGN KEY (`parent_account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE -- deleting an account deletes its links to families
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
---
--- Table structure for table `locations`
---
+    `accepted_at`  DATETIME NULL DEFAULT NULL,
+    PRIMARY KEY (supervisor_id, supervised_id),
+    KEY `index_links_supervised` (`supervised_id`),
+    CONSTRAINT `fk_links_supervisor` FOREIGN KEY (`supervisor_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_links_supervised` FOREIGN KEY (`supervised_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ,
+    CONSTRAINT `fk_links_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- locations
 CREATE TABLE IF NOT EXISTS `locations` (

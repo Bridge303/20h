@@ -8,7 +8,7 @@ import java.sql.Statement
 object AccountRepository {
 
     private const val COLUMNS =
-        "id, name, email, phone, password_hash, is_child, emergency_contact_name, emergency_contact_phone"
+        "id, name, email, phone, password_hash, emergency_contact_name, emergency_contact_phone"
 
     fun findByEmail(email: String): AccountRow? = DatabaseConnection.withConnection { conn ->
         conn.prepareStatement("SELECT $COLUMNS FROM accounts WHERE email = ?").use { st ->
@@ -24,8 +24,8 @@ object AccountRepository {
         }
     }
 
-    fun create(name: String, email: String, phone: String, passwordHash: String, isChild: Boolean): Long {
-        val sql = "INSERT INTO accounts (name, email, phone, password_hash, is_child) VALUES (?, ?, ?, ?, ?)"
+    fun create(name: String, email: String, phone: String, passwordHash: String): Long {
+        val sql = "INSERT INTO accounts (name, email, phone, password_hash) VALUES (?, ?, ?, ?)"
 
         return DatabaseConnection.withConnection { conn ->
             conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS).use { stmt ->
@@ -33,7 +33,6 @@ object AccountRepository {
                 stmt.setString(2, email)
                 stmt.setString(3, phone)
                 stmt.setString(4, passwordHash)
-                stmt.setBoolean(5, isChild)
                 stmt.executeUpdate()
                 stmt.generatedKeys.use { keys ->
                     keys.next()
@@ -50,7 +49,6 @@ object AccountRepository {
         email = getString("email"),
         phone = getString("phone"),
         passwordHash = getString("password_hash"),
-        isChild = getBoolean("is_child"),
         emergencyContactName = getString("emergency_contact_name"),
         emergencyContactPhone = getString("emergency_contact_phone")
     )
