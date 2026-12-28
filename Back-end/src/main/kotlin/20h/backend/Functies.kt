@@ -1,5 +1,6 @@
 package Functions
 
+import Security.LoginLimiter
 import Classes.*
 import Security.PasswordHasher
 import Security.SessionStore
@@ -167,35 +168,13 @@ fun alertWhenNoConnectionEstablishedWithUser(){
 //   4. if wrong: return the SAME error for "unknown email" and "wrong password" (don't reveal which emails exist)
 
 fun login(user_given_email : String, user_given_password : String) : UserLoginResult {
-    val account = AccountRepository.findByEmail(user_given_email) ?: return UserLoginResult.INVALID_CREDENTIALS  // no email found
-    if (!PasswordHasher.verify(user_given_password.toCharArray(), account.passwordHash)) { return UserLoginResult.INVALID_CREDENTIALS }           // wrong password}
+    val email = cleanEmail(user_given_email)
+    if (!LoginLimiter.allowTry(email)) return UserLoginResult.TOO_MANY_TRIES
+
+    val account = AccountRepository.findByEmail(email) ?: return UserLoginResult.INVALID_CREDENTIALS
+    if (!PasswordHasher.verify(user_given_password.toCharArray(), account.passwordHash)) { return UserLoginResult.INVALID_CREDENTIALS }
+
+    LoginLimiter.reset(email)
     val token = SessionStore.createSession(account.id.toInt())
-    return UserLoginResult.USER_LOGIN_SUCCES(token)   // GIVE TOKEN WITH SUCCES
+    return UserLoginResult.USER_LOGIN_SUCCES(token)
 }
-
-// Make account 
-fun signUp() {
-    // pass
-}
-
-
-
-
-//      Database <=> App Requests
-
-
-// fun serverConnectionStatus() : ConnectionStatus{
-//     if (ConnectionStatus == PENDING) {
-//         println("You are still attempting to connect with the servers of the App")
-//         return PENDING
-//     }
-//     if (ConnectionStatus == CONNECTED) {
-//         println("You are Connected with the servers of the App")
-//         return CONNECTED
-//     }
-//     if (ConnectionStatus == DISCONNECTED) {
-//         println("You are Disconnected with the servers of the App")
-//         return DISCONNECTED
-//     }
-//     return UNKNOWN
-// }
