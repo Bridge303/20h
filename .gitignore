@@ -38,3 +38,8 @@ bin/
 out/
 *.jar
 !**/gradle/wrapper/gradle-wrapper.jar
+
+#back-end gitignore
+.env
+.idea/dataSources.local.xml
+.idea/dataSources/

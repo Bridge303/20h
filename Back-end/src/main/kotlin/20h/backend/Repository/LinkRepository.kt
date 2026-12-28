@@ -78,6 +78,21 @@ object LinkRepository {
         }
     }
 
+    //remove link
+    fun remove(supervisorId: Long, supervisedId: Long, removedBy: Long): Boolean {
+        require(removedBy == supervisorId || removedBy == supervisedId) { "Only one of the two people can remove this link" }
+
+        val sql = "DELETE FROM links WHERE supervisor_id = ? AND supervised_id = ?"
+
+        return DatabaseConnection.withConnection { conn ->
+            conn.prepareStatement(sql).use { stmt ->
+                stmt.setLong(1, supervisorId)
+                stmt.setLong(2, supervisedId)
+                stmt.executeUpdate() == 1
+            }
+        }
+    }
+
     // Changes after how many hours without movement this supervisor gets an alert.
     fun setInactivityThreshold(supervisorId: Long, supervisedId: Long, changedBy: Long, hours: Int): Boolean {
         require(changedBy == supervisorId) { "Only the supervisor can change the hours" }

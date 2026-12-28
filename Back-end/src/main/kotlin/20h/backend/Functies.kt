@@ -1,7 +1,9 @@
 package Functions
+
 import Classes.*
 import Security.PasswordHasher
 import Security.SessionStore
+import Security.Session
 import Repository.AccountRepository
 import Repository.LinkRepository
 import Repository.LocationRepository
@@ -17,6 +19,8 @@ enum class ActivityStatus { //for line 96
     FINE
 }
 
+//OLD SYSTEM FUNCTIONS
+
 // Get a new location for user given
 fun getNewLocation(user : User) : Location {
     var locationExmple =  Location(
@@ -27,14 +31,8 @@ fun getNewLocation(user : User) : Location {
     return locationExmple
 }
 
-// Latest location of someone, only if the viewer is allowed to see it
-fun checkLatestLocation(viewerId: Long, supervisedId: Long): LocationRow? {
-    if (!LinkRepository.canSeeLocation(viewerId, supervisedId)) return null
-    return LocationRepository.findByAccountId(supervisedId)
-}
-
 // change the timer for when the sever should ping 
-fun changeTimeAlert() {
+fun changeTimeAlert() { //I think that check activity already does this.
     // pass
 }
 
@@ -43,6 +41,17 @@ fun checkIfUserIsInTree(user : User, family_tree : FamilyTree) : Boolean {
     return family_tree.isInTree(user.user_ID)
 }
 
+// makes a tree       // Make sure that it doesn't need more information than possibly given upon creation Init function
+fun MakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
+    var thisUsersFamilyTree = FamilyTree(
+        family_first_child = user_making_the_tree,
+        family_tree_administrator_par = mutableListOf(),
+        family_tree_name = "noname" // should be a request for a name
+    )
+    return thisUsersFamilyTree
+}
+
+// NEW SYSTEM FUNCTIONS
 
 // Search for a user in database with given info and return the Object User itself
 fun searchForUserInDatabase(userID : Int) : User? {
@@ -56,18 +65,6 @@ fun searchForUserInDatabase(userID : Int) : User? {
         user_ID = account.id.toInt()
     )
 }
-
-// makes a tree       // Make sure that it doesn't need more information than possibly given upon creation Init function
-fun MakeTreeInitialization(user_making_the_tree : User) : FamilyTree{
-    var thisUsersFamilyTree = FamilyTree(
-        family_first_child = user_making_the_tree,
-        family_tree_administrator_par = mutableListOf(),
-        family_tree_name = "noname" // should be a request for a name 
-    )
-    return thisUsersFamilyTree
-}
-// server sided Alert to ping the family members
-// Different type of alerts :
 
 fun checkActivity(accountId: Long, thresholdHours: Int): ActivityStatus  {
     val latest = LocationRepository.findByAccountId(accountId)
@@ -96,6 +93,63 @@ fun alertWhenNoActivityDetected(accountId: Long): List<Long> {
     }
     return alerted
 }
+
+// Latest location of someone, only if the viewer is allowed to see it
+fun checkLatestLocation(viewerId: Long, supervisedId: Long): LocationRow? {
+    if (!LinkRepository.canSeeLocation(viewerId, supervisedId)) return null
+    return LocationRepository.findByAccountId(supervisedId)
+}
+
+// TODO 1: call LinkRepository.request, who is requestedBy?
+fun requestLink(supervisorId: Long, supervisedId: Long, session: Session) {
+    val me = session.user_ID.toLong()
+    LinkRepository.request(supervisorId, supervisedId, me)
+}
+
+// TODO 2: get "me", then call LinkRepository.accept
+fun acceptLink(supervisorId: Long, supervisedId: Long, session: Session): Boolean {
+    val me = session.user_ID.toLong()
+    return LinkRepository.accept(supervisorId, supervisedId, me)
+}
+
+// Called by the supervised person (grandma)
+fun setMyLocationSharing(supervisorId: Long, enabled: Boolean, session: Session): Boolean {
+    val me = session.user_ID.toLong()
+    return LinkRepository.setLocationSharing(
+        supervisorId = supervisorId,
+        supervisedId = me,
+        changedBy = me,
+        enabled = enabled,
+    )
+}
+
+// Called by the supervisor (Ben)
+fun setMyInactivityThreshold(supervisedId: Long, hours: Int, session: Session): Boolean {
+    val me = session.user_ID.toLong()
+    return LinkRepository.setInactivityThreshold(
+        supervisorId = me,
+        supervisedId = supervisedId,
+        changedBy = me,
+        hours = hours,
+    )
+}
+
+//remove link
+fun removeLink(supervisorId: Long, supervisedId: Long, session: Session): Boolean {
+    val me = session.user_ID.toLong()
+    return LinkRepository.remove(supervisorId, supervisedId, me)
+}
+
+
+//IDEA
+//registerNewDevice(account, newPublicKey, proof):
+//if account has no devices yet:
+//// what do you require here?
+//else:
+//// who or what must vouch for this key?
+//save key as PENDING or TRUSTED?
+//notify ???
+
 
 // When there is simply no connection with the phone (It gives back no connection like : dead battery, broken phone, no internet....)
 fun alertWhenNoConnectionEstablishedWithUser(){

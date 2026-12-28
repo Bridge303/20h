@@ -10,6 +10,11 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.*
+import Functions.acceptLink
+import Functions.requestLink
+import Functions.setMyInactivityThreshold
+import Functions.setMyLocationSharing
+import Functions.removeLink
 
 // Tests for the links: who supervises who, who may see a location and who gets an alert.
 // These tests NEED the database (DB_URL, DB_USER, DB_PASSWORD). Without DB_URL they are skipped.
@@ -235,5 +240,96 @@ class LinkAlertTest : LinkTestBase() {
                 LinkRepository.setInactivityThreshold(ben, grandma, changedBy = ben, hours = hours)
             }
         }
+    }
+}
+
+//testing security on the linking of 2 acc.
+class LinkSessionTest : LinkTestBase() {
+
+    private fun loginAs(accountId: Long) = sessionFor(makeUser(accountId.toInt()))
+
+    @Test
+    fun `ben can not accept his own request`() { // Test's if the user sending the link request can accept it himself (should be false)
+        requestLink(ben, grandma, loginAs(ben))
+        assertFalse(acceptLink(ben, grandma, loginAs(ben)))
+        assertTrue(LinkRepository.findSupervisorsOf(grandma).isEmpty())
+    }
+
+    @Test
+    fun `grandma can accept the request`() {
+        requestLink(ben, grandma, loginAs(ben))
+        assertTrue(acceptLink(ben, grandma, loginAs(grandma)))
+        assertEquals(listOf(ben), LinkRepository.findSupervisorsOf(grandma).map { it.supervisorId })
+    }
+
+    @Test
+    fun `a stranger can not request a link for two other people`() {
+        assertFailsWith<IllegalArgumentException> { requestLink(ben, grandma, loginAs(stranger)) }
+    }
+
+    @Test
+    fun `only grandma can share her location`() {
+        makeAcceptedLink(ben, grandma)
+
+        assertFalse(setMyLocationSharing(ben, true, loginAs(ben)))
+        assertFalse(LinkRepository.canSeeLocation(ben, grandma))
+
+        assertTrue(setMyLocationSharing(ben, true, loginAs(grandma)))
+        assertTrue(LinkRepository.canSeeLocation(ben, grandma))
+    }
+
+    @Test
+    fun `only ben can change his alert hours`() {
+        makeAcceptedLink(ben, grandma)
+
+        assertFalse(setMyInactivityThreshold(grandma, 48, loginAs(grandma)))
+        assertTrue(setMyInactivityThreshold(grandma, 12, loginAs(ben)))
+        assertEquals(12, LinkRepository.findSupervisorsOf(grandma).single().inactivityThreshold)
+    }
+}
+
+class LinkRemoveTest : LinkTestBase() {
+
+    private fun loginAs(accountId: Long) = sessionFor(makeUser(accountId.toInt()))
+
+    @Test
+    fun `grandma can decline a request`() {
+        requestLink(ben, grandma, loginAs(ben))
+        assertTrue(removeLink(ben, grandma, loginAs(grandma)))
+        assertFalse(acceptLink(ben, grandma, loginAs(grandma)))     // nothing left to accept
+    }
+
+    @Test
+    fun `ben can take back his own request`() {
+        requestLink(ben, grandma, loginAs(ben))
+        assertTrue(removeLink(ben, grandma, loginAs(ben)))
+        requestLink(ben, grandma, loginAs(ben))                     // asking again works
+    }
+
+    @Test
+    fun `after removing the link ben can not see the location`() {
+        makeAcceptedLink(ben, grandma)
+        setMyLocationSharing(ben, true, loginAs(grandma))
+        assertTrue(LinkRepository.canSeeLocation(ben, grandma))
+
+        assertTrue(removeLink(ben, grandma, loginAs(grandma)))
+        assertFalse(LinkRepository.canSeeLocation(ben, grandma))
+    }
+
+    @Test
+    fun `a stranger can not remove a link`() {
+        makeAcceptedLink(ben, grandma)
+        assertFailsWith<IllegalArgumentException> { removeLink(ben, grandma, loginAs(stranger)) }
+        assertEquals(1, LinkRepository.findSupervisorsOf(grandma).size)
+    }
+
+    @Test
+    fun `removing one direction keeps the other`() {
+        makeAcceptedLink(ben, grandma)
+        makeAcceptedLink(grandma, ben)
+
+        assertTrue(removeLink(ben, grandma, loginAs(grandma)))
+        assertTrue(LinkRepository.findSupervisorsOf(grandma).isEmpty())
+        assertEquals(1, LinkRepository.findSupervisorsOf(ben).size)
     }
 }
