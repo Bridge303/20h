@@ -430,14 +430,16 @@ class PasswordRulesTest {
     fun `length must be between 12 and 128`() {
         assertFalse(strong("kx7-qmz-4vw"))                // 11
         assertTrue(strong("kx7-qmz-4vwp"))                // 12
-        assertTrue(strong("kx7q-m4v".repeat(16)))         // 128
-        assertFalse(strong("kx7q-m4v".repeat(16) + "k"))  // 129
+
+        val long = (1..100).joinToString("")     // 123456789101112...
+        assertTrue(strong(long.take(128)))       // 128
+        assertFalse(strong(long.take(129)))      // 129
     }
 
     @Test
     fun `at least 5 different characters`() {
-        assertFalse(strong("kx7q".repeat(4)))   // 16 long, 4 different
-        assertTrue(strong("kx7qm".repeat(4)))   // 20 long, 5 different
+        assertFalse(strong("as3dda3sad3s"))   // 12 long, 4 different, no repeating piece
+        assertTrue(strong("asd3ffd3asfa"))    // 12 long, 5 different, no repeating piece
     }
 
     @Test
@@ -455,5 +457,31 @@ class PasswordRulesTest {
         assertFalse(isStrongPassword("Ben@Example.com".toCharArray(), "ben@example.com"))
         // Same password, other email: so it was really the email rule that refused it
         assertTrue(isStrongPassword("ben@example.com".toCharArray(), "tom@example.com"))
+    }
+
+    @Test
+    fun `capitals don't count as different characters`() {
+        assertFalse(strong("AaBbCcAaBbCc"))
+    }
+
+    @Test
+    fun `the name in your email is refused inside a password`() {
+        assertFalse(isStrongPassword("damianpavlosek1".toCharArray(), "DamianPavlosek@example.com"))
+        assertFalse(isStrongPassword("xx-damianpavlosek".toCharArray(), "damianpavlosek@example.com"))
+        // "jo" is too short to count, or half of all passwords would be refused
+        assertTrue(isStrongPassword("major-banjo-river".toCharArray(), "jo@example.com"))
+    }
+
+    @Test
+    fun `a repeating piece is refused`() {
+        assertFalse(strong("password1password1"))
+        assertFalse(strong("kx7q-m4v".repeat(2)))
+    }
+
+    @Test
+    fun `a common word with numbers around it is refused`() {
+        assertFalse(strong("welcome98765432"))
+        assertFalse(strong("98765432welcome!"))
+        assertTrue(strong("welcome-purple-river"))   // more than just the common word
     }
 }
