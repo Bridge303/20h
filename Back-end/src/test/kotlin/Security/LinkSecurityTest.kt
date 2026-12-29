@@ -1,3 +1,4 @@
+import Classes.PasswordChangeResult
 import Classes.UserLoginResult
 import Database.DatabaseConnection
 import Functions.alertWhenNoActivityDetected
@@ -221,6 +222,32 @@ class LinkAlertTest : LinkTestBase() {
         assertTrue(alertWhenNoActivityDetected(grandma).isEmpty())
     }
 
+    // Pretends the link was accepted some hours ago
+    private fun acceptedHoursAgo(supervisor: Long, supervised: Long, hours: Long) {
+        DatabaseConnection.withConnection { conn ->
+            conn.prepareStatement("UPDATE links SET accepted_at = ? WHERE supervisor_id = ? AND supervised_id = ?").use { stmt ->
+                stmt.setObject(1, now.minusHours(hours))
+                stmt.setLong(2, supervisor)
+                stmt.setLong(3, supervised)
+                assertEquals(1, stmt.executeUpdate())
+            }
+        }
+    }
+
+    @Test
+    fun `no alert for a new link that has no location yet`() {
+        makeAcceptedLink(ben, grandma)
+        acceptedHoursAgo(ben, grandma, 19)
+        assertTrue(alertWhenNoActivityDetected(grandma).isEmpty())
+    }
+
+    @Test
+    fun `alert when a location was never sent`() {
+        makeAcceptedLink(ben, grandma)
+        acceptedHoursAgo(ben, grandma, 21)
+        assertEquals(listOf(ben), alertWhenNoActivityDetected(grandma))
+    }
+
     @Test
     fun `every supervisor has their own time limit`() {
         val mom = newAccount("Mom")
@@ -400,7 +427,7 @@ class PasswordChangeTest : LinkTestBase() {
     @Test
     fun `after a change only the new password works`() {
         val session = SessionStore.findSession(loginGrandma())!!
-        assertTrue(changePassword("old-password".toCharArray(), "new-password".toCharArray(), session))
+        assertEquals(PasswordChangeResult.PASSWORD_CHANGED, changePassword("old-password".toCharArray(), "new-password".toCharArray(), session))
         assertFalse(canLogin("old-password"))
         assertTrue(canLogin("new-password"))
     }
@@ -408,8 +435,25 @@ class PasswordChangeTest : LinkTestBase() {
     @Test
     fun `a wrong current password changes nothing`() {
         val session = SessionStore.findSession(loginGrandma())!!
-        assertFalse(changePassword("a-guess".toCharArray(), "new-password".toCharArray(), session))
+        assertEquals(PasswordChangeResult.WRONG_PASSWORD, changePassword("a-guess".toCharArray(), "new-password".toCharArray(), session))
         assertTrue(canLogin("old-password"))
+    }
+
+    @Test
+    fun `a weak new password changes nothing`() {
+        val session = SessionStore.findSession(loginGrandma())!!
+        assertEquals(PasswordChangeResult.WEAK_PASSWORD, changePassword("old-password".toCharArray(), "short".toCharArray(), session))
+        assertTrue(canLogin("old-password"))
+    }
+
+    @Test
+    fun `after 5 wrong tries even the right password has to wait`() {
+        val session = SessionStore.findSession(loginGrandma())!!
+        repeat(5) {
+            assertEquals(PasswordChangeResult.WRONG_PASSWORD, changePassword("a-guess".toCharArray(), "new-password".toCharArray(), session))
+        }
+        assertEquals(PasswordChangeResult.TOO_MANY_TRIES, changePassword("old-password".toCharArray(), "new-password".toCharArray(), session))
+        assertTrue(canLogin("old-password"))        // normal login is not blocked by this
     }
 
     @Test

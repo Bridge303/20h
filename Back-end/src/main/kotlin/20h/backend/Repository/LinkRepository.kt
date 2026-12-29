@@ -55,7 +55,7 @@ object LinkRepository {
     fun accept(supervisorId: Long, supervisedId: Long, acceptedBy: Long): Boolean {
         require(acceptedBy == supervisorId || acceptedBy == supervisedId) { "Only one of the two people can accept this link" }
 
-        val sql = "UPDATE links SET status = 'accepted', accepted_at = CURRENT_TIMESTAMP " +
+        val sql = "UPDATE links SET status = 'accepted', accepted_at = UTC_TIMESTAMP " +
                 "WHERE supervisor_id = ? AND supervised_id = ? AND status = 'pending' AND requested_by <> ?" // makes sure that the user can't accept his own request.
 
         return DatabaseConnection.withConnection { conn ->

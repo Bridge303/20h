@@ -1,0 +1,45 @@
+# Builds the back-end and runs all tests on every push, on every branch.
+name: Back-end tests
+
+on:
+  push:
+  workflow_dispatch:        # adds a "Run workflow" button on GitHub
+
+# This job may only READ the code, never change the repository
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Back-end
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle     # keeps downloaded libraries, so the next run is faster
+
+      # gradlew was committed from Windows, so Linux doesn't know it's a program yet
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Compile and run all tests
+        run: ./gradlew build
+
+      # Only when something fails: download this from the run page to see which test broke
+      - name: Save the test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: Back-end/build/reports/tests/test/
+          if-no-files-found: ignore

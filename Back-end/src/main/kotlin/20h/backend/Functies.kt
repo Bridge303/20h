@@ -91,13 +91,25 @@ fun alertWhenNoActivityDetected(accountId: Long): List<Long> {
     val alerted = mutableListOf<Long>()
     for (link in LinkRepository.findSupervisorsOf(accountId)) {  // one round per accepted supervisor (checks every row in the database)
         if (!link.getsAlerts) continue        // skips supervisors who turned alerts off.
-        val status = checkActivity(accountId, link.inactivityThreshold)
-        if (status == ActivityStatus.INACTIVE) {
+        val needsAlert = when (checkActivity(accountId, link.inactivityThreshold)) {
+            ActivityStatus.FINE -> false
+            ActivityStatus.INACTIVE -> true
+            ActivityStatus.NEVER_SENT -> isWaitingTooLong(link)
+        }
+        if (needsAlert) {
             println("ALERT to ${link.supervisorId}: no activity for account $accountId")
             alerted.add(link.supervisorId)
         }
     }
     return alerted
+}
+
+// No location at all: the time counts from the moment the link was accepted,
+// so a new link doesn't give an alert right away.
+private fun isWaitingTooLong(link: LinkRow): Boolean {
+    val acceptedAt = link.acceptedAt ?: return false
+    val limit = LocalDateTime.now(ZoneOffset.UTC).minusHours(link.inactivityThreshold.toLong())
+    return acceptedAt < limit
 }
 
 // When there is simply no connection with the phone (It gives back no connection like : dead battery, broken phone, no internet....)
@@ -181,21 +193,23 @@ fun myPendingRequests(session: Session): List<LinkRow> {
 
 //          accounts:               //
 
-fun changePassword(currentPassword: CharArray, newPassword: CharArray, session: Session): Boolean {
+// Someone with your unlocked phone can't keep guessing: 5 tries every 15 minutes, just like login.
+fun changePassword(currentPassword: CharArray, newPassword: CharArray, session: Session): PasswordChangeResult {
     val me = session.user_ID.toLong()
-    val account = AccountRepository.findById(me) ?: return false
+    val limiterKey = "change-password:$me"      // its own count, so this never blocks the normal login
+    if (!LoginLimiter.allowTry(limiterKey)) return PasswordChangeResult.TOO_MANY_TRIES
 
-    if (!PasswordHasher.verify(currentPassword, account.passwordHash)) {
-        return false
-    }
+    val account = AccountRepository.findById(me) ?: return PasswordChangeResult.ACCOUNT_NOT_FOUND
+    if (!PasswordHasher.verify(currentPassword, account.passwordHash)) return PasswordChangeResult.WRONG_PASSWORD
+    LoginLimiter.reset(limiterKey)              // the right person, so a weak new password doesn't count as a try
 
-    if (!isStrongPassword(newPassword, account.email)) return false
+    if (!isStrongPassword(newPassword, account.email)) return PasswordChangeResult.WEAK_PASSWORD
 
     val newHash = PasswordHasher.hash(newPassword)
-    if (!AccountRepository.updatePasswordHash(me, newHash)) return false
+    if (!AccountRepository.updatePasswordHash(me, newHash)) return PasswordChangeResult.ACCOUNT_NOT_FOUND
 
     SessionStore.endAllSessionsForUser(session.user_ID)
-    return true
+    return PasswordChangeResult.PASSWORD_CHANGED
 }
 
 //          No account yet or needed :          //
