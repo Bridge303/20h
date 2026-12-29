@@ -8,15 +8,16 @@ import Security.SessionStore
 sealed class UserLoginResult(val message: String, val httpStatus: Int) {
     data class USER_LOGIN_SUCCES(val token: String) : UserLoginResult("Login successful", 200)   // carries the token
     object INVALID_CREDENTIALS : UserLoginResult("Email or password is incorrect", 401)     // no extra data needed
+    object TOO_MANY_TRIES : UserLoginResult("Too many tries, please wait 15 minutes", 429)
 }
 
-enum class UserSignUpResult {
-    USERNAME_ALREADY_IN_USE,
-    USERNAME_NOT_ACCEPTED, // = forbidden signs like |,&,?,!,+ to not mess up the code ???
-    EMAIL_ALREADY_TAKEN,
-    WEAK_PASSWORD,
-    EMAIL_DOESNT_EXIST,
-    USER_SIGNUP_SUCCES
+enum class UserSignUpResult(val message: String, val httpStatus: Int) {
+    USER_SIGNUP_SUCCES("Account created", 201),
+    INVALID_NAME("Please enter your name", 400),
+    INVALID_EMAIL("This email address doesn't look right", 400),
+    INVALID_PHONE("This phone number doesn't look right", 400),
+    WEAK_PASSWORD("Use at least 12 characters, and not a common password", 400),
+    EMAIL_ALREADY_TAKEN("This email address is already in use", 409)
 }
 
 enum class ConnectionStatus {
