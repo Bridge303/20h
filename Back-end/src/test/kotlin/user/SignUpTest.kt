@@ -104,4 +104,11 @@ class SignUpDatabaseTest {
         assertIs<UserLoginResult.USER_LOGIN_SUCCES>(login(" ${email.uppercase()} ", GOOD_PASSWORD))
         assertEquals(UserLoginResult.INVALID_CREDENTIALS, login(email, "wrong-password"))
     }
+
+    @Test
+    fun `an unknown email gives the same error as a wrong password`() {
+        // Nobody signed up with this email. The second one is the password behind FAKE_HASH
+        assertEquals(UserLoginResult.INVALID_CREDENTIALS, login(email, GOOD_PASSWORD))
+        assertEquals(UserLoginResult.INVALID_CREDENTIALS, login(email, "not-a-real-password"))
+    }
 }

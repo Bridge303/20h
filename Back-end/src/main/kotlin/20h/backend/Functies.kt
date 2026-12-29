@@ -220,11 +220,19 @@ fun changePassword(currentPassword: CharArray, newPassword: CharArray, session: 
 //   3. if correct: return SessionStore.createSession(account.user_ID)  -> the app keeps this token
 //   4. if wrong: return the SAME error for "unknown email" and "wrong password" (don't reveal which emails exist)
 
+
+// Only used to make an unknown email take as long as a wrong password
+private val FAKE_HASH = PasswordHasher.hash("not-a-real-password".toCharArray())
+
 fun login(user_given_email : String, user_given_password : String) : UserLoginResult {
     val email = cleanEmail(user_given_email)
     if (!LoginLimiter.allowTry(email)) return UserLoginResult.TOO_MANY_TRIES
 
-    val account = AccountRepository.findByEmail(email) ?: return UserLoginResult.INVALID_CREDENTIALS
+    val account = AccountRepository.findByEmail(email)
+    if (account == null) { //issue #62
+        PasswordHasher.verify(user_given_password.toCharArray(), FAKE_HASH) // only to take as long as a wrong password.
+        return UserLoginResult.INVALID_CREDENTIALS
+    }
     if (!PasswordHasher.verify(user_given_password.toCharArray(), account.passwordHash)) { return UserLoginResult.INVALID_CREDENTIALS }
 
     LoginLimiter.reset(email)
