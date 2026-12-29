@@ -423,20 +423,37 @@ class PasswordChangeTest : LinkTestBase() {
 
 class PasswordRulesTest {
 
-    private fun strong(password: String) = isStrongPassword(password.toCharArray())
+    // For tests where the email doesn't matter
+    private fun strong(password: String) = isStrongPassword(password.toCharArray(), "grandma@example.com")
 
     @Test
     fun `length must be between 12 and 128`() {
-        assertFalse(strong("kx7-qmz-4vw"))      // 11
-        assertTrue(strong("kx7-qmz-4vwp"))      // 12
-        assertTrue(strong("kx7q".repeat(32)))   // 128
-        assertFalse(strong("kx7q".repeat(33)))  // 132
+        assertFalse(strong("kx7-qmz-4vw"))                // 11
+        assertTrue(strong("kx7-qmz-4vwp"))                // 12
+        assertTrue(strong("kx7q-m4v".repeat(16)))         // 128
+        assertFalse(strong("kx7q-m4v".repeat(16) + "k"))  // 129
+    }
+
+    @Test
+    fun `at least 5 different characters`() {
+        assertFalse(strong("kx7q".repeat(4)))   // 16 long, 4 different
+        assertTrue(strong("kx7qm".repeat(4)))   // 20 long, 5 different
     }
 
     @Test
     fun `common passwords are refused, also with capitals`() {
         assertFalse(strong("password1234"))
         assertFalse(strong("PassWord1234"))
-        assertFalse(strong("abc123"))
+        assertFalse(strong("wachtwoord12"))
+        assertFalse(strong("wachtwoord123"))
+        assertFalse(strong("welkom123456"))
+    }
+
+    @Test
+    fun `your own email is refused, also with capitals`() {
+        assertFalse(isStrongPassword("ben@example.com".toCharArray(), "Ben@Example.com"))
+        assertFalse(isStrongPassword("Ben@Example.com".toCharArray(), "ben@example.com"))
+        // Same password, other email: so it was really the email rule that refused it
+        assertTrue(isStrongPassword("ben@example.com".toCharArray(), "tom@example.com"))
     }
 }

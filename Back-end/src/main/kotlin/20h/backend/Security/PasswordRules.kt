@@ -1,5 +1,7 @@
 package Security
 
+import kotlin.text.toSet
+
 private const val MIN_LENGTH = 12
 private const val MAX_LENGTH = 128
 
@@ -14,11 +16,15 @@ private val COMMON_PASSWORDS: Set<String> by lazy {
         }
 }
 
-fun isStrongPassword(password: CharArray): Boolean {
+fun isStrongPassword(password: CharArray, email: String): Boolean {
     if (password.size < MIN_LENGTH) return false
     if (password.size > MAX_LENGTH) return false
 
+    if (password.toSet().size < 5) return false
+
     val text = password.concatToString().lowercase()
     if (text in COMMON_PASSWORDS) return false
+    if (text == email.lowercase()) return false
+
     return true
 }

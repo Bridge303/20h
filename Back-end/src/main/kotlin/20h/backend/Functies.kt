@@ -189,7 +189,7 @@ fun changePassword(currentPassword: CharArray, newPassword: CharArray, session: 
         return false
     }
 
-    if (!isStrongPassword(newPassword)) return false
+    if (!isStrongPassword(newPassword, account.email)) return false
 
     val newHash = PasswordHasher.hash(newPassword)
     if (!AccountRepository.updatePasswordHash(me, newHash)) return false
