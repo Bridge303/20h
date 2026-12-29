@@ -21,6 +21,7 @@ import Functions.requestLink
 import Functions.setMyInactivityThreshold
 import Functions.setMyLocationSharing
 import Functions.removeLink
+import Functions.saveMyLocation
 import Security.PasswordHasher
 import Security.SessionStore
 import Security.isStrongPassword
@@ -527,5 +528,58 @@ class PasswordRulesTest {
         assertFalse(strong("welcome98765432"))
         assertFalse(strong("98765432welcome!"))
         assertTrue(strong("welcome-purple-river"))   // more than just the common word
+    }
+}
+
+class SaveLocationTest : LinkTestBase() {
+
+    private fun sessionOf(account: Long) =
+        SessionStore.findSession(SessionStore.createSession(account.toInt()))!!
+
+    @Test
+    fun `a valid location is saved for the logged-in user`() {
+        assertTrue(saveMyLocation(50.8, 4.4, 20, sessionOf(grandma)))
+
+        val saved = LocationRepository.findByAccountId(grandma)
+        assertNotNull(saved)
+        assertEquals(50.8, saved.latitude)
+        assertEquals(4.4, saved.longitude)
+        assertEquals(20, saved.errorRadius)
+    }
+
+    @Test
+    fun `a location without a radius is saved`() {
+        assertTrue(saveMyLocation(50.8, 4.4, null, sessionOf(grandma)))
+
+        val saved = LocationRepository.findByAccountId(grandma)
+        assertNotNull(saved)
+        assertNull(saved.errorRadius)
+    }
+
+    @Test
+    fun `an impossible latitude is refused`() {
+        assertFalse(saveMyLocation(90.1, 4.4, 20, sessionOf(grandma)))
+        assertFalse(saveMyLocation(-90.1, 4.4, 20, sessionOf(grandma)))
+        assertNull(LocationRepository.findByAccountId(grandma))
+    }
+
+    @Test
+    fun `an impossible longitude is refused`() {
+        assertFalse(saveMyLocation(50.8, 180.1, 20, sessionOf(grandma)))
+        assertFalse(saveMyLocation(50.8, -180.1, 20, sessionOf(grandma)))
+        assertNull(LocationRepository.findByAccountId(grandma))
+    }
+
+    @Test
+    fun `an impossible radius is refused`() {
+        assertFalse(saveMyLocation(50.8, 4.4, -1, sessionOf(grandma)))
+        assertFalse(saveMyLocation(50.8, 4.4, 65536, sessionOf(grandma)))
+        assertNull(LocationRepository.findByAccountId(grandma))
+    }
+
+    @Test
+    fun `the edges of the map and the radius are allowed`() {
+        assertTrue(saveMyLocation(90.0, 180.0, 0, sessionOf(grandma)))
+        assertTrue(saveMyLocation(-90.0, -180.0, 65535, sessionOf(grandma)))
     }
 }
