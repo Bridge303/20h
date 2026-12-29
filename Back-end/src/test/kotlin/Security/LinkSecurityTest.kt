@@ -1,3 +1,4 @@
+import Classes.UserLoginResult
 import Database.DatabaseConnection
 import Functions.alertWhenNoActivityDetected
 import Functions.checkLatestLocation
@@ -11,10 +12,17 @@ import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.*
 import Functions.acceptLink
+import Functions.changePassword
+import Functions.latestLocationOf
+import Functions.login
+import Functions.myPendingRequests
 import Functions.requestLink
 import Functions.setMyInactivityThreshold
 import Functions.setMyLocationSharing
 import Functions.removeLink
+import Security.PasswordHasher
+import Security.SessionStore
+import Security.isStrongPassword
 
 // Tests for the links: who supervises who, who may see a location and who gets an alert.
 // These tests NEED the database (DB_URL, DB_USER, DB_PASSWORD). Without DB_URL they are skipped.
@@ -331,5 +339,104 @@ class LinkRemoveTest : LinkTestBase() {
         assertTrue(removeLink(ben, grandma, loginAs(grandma)))
         assertTrue(LinkRepository.findSupervisorsOf(grandma).isEmpty())
         assertEquals(1, LinkRepository.findSupervisorsOf(ben).size)
+    }
+}
+
+class LinkPendingTest : LinkTestBase() {
+
+    private fun loginAs(accountId: Long) = sessionFor(makeUser(accountId.toInt()))
+
+    @Test
+    fun `grandma sees the request and ben does not see his own`() {
+        requestLink(ben, grandma, loginAs(ben))
+        assertEquals(ben, myPendingRequests(loginAs(grandma)).single().supervisorId)
+        assertTrue(myPendingRequests(loginAs(ben)).isEmpty())
+    }
+
+    @Test
+    fun `it also works when ben asks grandma to supervise him`() {
+        requestLink(grandma, ben, loginAs(ben))
+        assertEquals(ben, myPendingRequests(loginAs(grandma)).single().supervisedId) //single gives you the only item in a list, and fails if there are zero or more than one.
+        assertTrue(myPendingRequests(loginAs(ben)).isEmpty())
+    }
+
+    @Test
+    fun `an accepted request is no longer pending`() {
+        makeAcceptedLink(ben, grandma)
+        assertTrue(myPendingRequests(loginAs(grandma)).isEmpty())
+    }
+
+    @Test
+    fun `a stranger sees nothing`() {
+        requestLink(ben, grandma, loginAs(ben))
+        assertTrue(myPendingRequests(loginAs(stranger)).isEmpty())
+    }
+
+    @Test
+    fun `only an allowed supervisor gets the location`() {
+        makeAcceptedLink(ben, grandma)
+        saveLocation(grandma, hoursAgo = 0)
+        assertNull(latestLocationOf(grandma, loginAs(ben)))         // sharing is still off
+
+        setMyLocationSharing(ben, true, loginAs(grandma))
+        assertEquals(grandma, latestLocationOf(grandma, loginAs(ben))?.accountId)
+        assertNull(latestLocationOf(grandma, loginAs(stranger)))
+    }
+}
+
+class PasswordChangeTest : LinkTestBase() {
+
+    // Gives grandma a real password and logs her in. Returns her token.
+    private fun loginGrandma(): String {
+        AccountRepository.updatePasswordHash(grandma, PasswordHasher.hash("old-password".toCharArray()))
+        return SessionStore.createSession(grandma.toInt())
+    }
+
+    private fun canLogin(password: String): Boolean {
+        val email = AccountRepository.findById(grandma)!!.email
+        return login(email, password) is UserLoginResult.USER_LOGIN_SUCCES
+    }
+
+    @Test
+    fun `after a change only the new password works`() {
+        val session = SessionStore.findSession(loginGrandma())!!
+        assertTrue(changePassword("old-password".toCharArray(), "new-password".toCharArray(), session))
+        assertFalse(canLogin("old-password"))
+        assertTrue(canLogin("new-password"))
+    }
+
+    @Test
+    fun `a wrong current password changes nothing`() {
+        val session = SessionStore.findSession(loginGrandma())!!
+        assertFalse(changePassword("a-guess".toCharArray(), "new-password".toCharArray(), session))
+        assertTrue(canLogin("old-password"))
+    }
+
+    @Test
+    fun `changing the password logs out everywhere`() {
+        val token = loginGrandma()
+        val session = SessionStore.findSession(token)!!
+        changePassword("old-password".toCharArray(), "new-password".toCharArray(), session)
+        assertNull(SessionStore.findSession(token))
+    }
+}
+
+class PasswordRulesTest {
+
+    private fun strong(password: String) = isStrongPassword(password.toCharArray())
+
+    @Test
+    fun `length must be between 12 and 128`() {
+        assertFalse(strong("kx7-qmz-4vw"))      // 11
+        assertTrue(strong("kx7-qmz-4vwp"))      // 12
+        assertTrue(strong("kx7q".repeat(32)))   // 128
+        assertFalse(strong("kx7q".repeat(33)))  // 132
+    }
+
+    @Test
+    fun `common passwords are refused, also with capitals`() {
+        assertFalse(strong("password1234"))
+        assertFalse(strong("PassWord1234"))
+        assertFalse(strong("abc123"))
     }
 }

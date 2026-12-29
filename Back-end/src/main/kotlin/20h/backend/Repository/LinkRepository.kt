@@ -20,6 +20,20 @@ object LinkRepository {
         }
     }
 
+    // Requests this person still has to answer
+    fun findPendingFor(accountId: Long): List<LinkRow> = DatabaseConnection.withConnection { conn ->
+        conn.prepareStatement("SELECT $COLUMNS FROM links WHERE status = 'pending' AND (supervisor_id = ? OR supervised_id = ?) AND requested_by <> ?").use { st ->
+            st.setLong(1, accountId)
+            st.setLong(2, accountId)
+            st.setLong(3, accountId) //<> is not equal to in SQL.
+            st.executeQuery().use { rs ->
+                val links = mutableListOf<LinkRow>()
+                while (rs.next()) links.add(rs.toLinkRow())
+                links
+            }
+        }
+    }
+
     // Saves a new link request. It stays pending until the other person accepts.
     fun request(supervisorId: Long, supervisedId: Long, requestedBy: Long) {
         require(supervisorId != supervisedId) { "You can't supervise yourself" }

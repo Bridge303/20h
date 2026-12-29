@@ -3,6 +3,7 @@ package Repository
 import Database.DatabaseConnection
 import java.sql.ResultSet
 import java.sql.Statement
+import kotlin.use
 
 // The only place that runs SQL on the `accounts` table.
 object AccountRepository {
@@ -21,6 +22,18 @@ object AccountRepository {
         conn.prepareStatement("SELECT $COLUMNS FROM accounts WHERE id = ?").use { st ->
             st.setLong(1, id)
             st.executeQuery().use { rs -> if (rs.next()) rs.toAccountRow() else null }
+        }
+    }
+
+    fun updatePasswordHash(accountId: Long, newHash: String): Boolean {
+        val sql = "UPDATE accounts SET password_hash = ? WHERE id = ?"
+
+        return DatabaseConnection.withConnection { conn ->
+            conn.prepareStatement(sql).use { stmt ->
+                stmt.setString(1, newHash)
+                stmt.setLong(2, accountId)
+                stmt.executeUpdate() == 1
+            }
         }
     }
 

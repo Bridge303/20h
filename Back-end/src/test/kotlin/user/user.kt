@@ -54,39 +54,4 @@ class UserFamilyTest {
         assertFalse(tree.isInTree(user.user_ID))
     }
 }
-
-class UserPasswordTest {
-
-    private val old_password = "old-password"
-    private val new_password = "new-password"
-
-    @Test
-    fun `password changes and all sessions end`() {
-        val user = makeUser(801, old_password)
-        val token = SessionStore.createSession(user.user_ID)
-        val session = SessionStore.findSession(token)!!
-
-        assertTrue(user.changeUserPassword(old_password.toCharArray(), new_password.toCharArray(), session))
-        assertTrue(PasswordHasher.verify(new_password.toCharArray(), user.password_hash))
-        assertFalse(PasswordHasher.verify(old_password.toCharArray(), user.password_hash))
-        assertNull(SessionStore.findSession(token))      // logged out everywhere
-    }
-
-    @Test
-    fun `wrong current password changes nothing`() {
-        val user = makeUser(802, old_password)
-        val hash_before = user.password_hash
-
-        assertFalse(user.changeUserPassword("wrong".toCharArray(), new_password.toCharArray(), sessionFor(user)))
-        assertEquals(hash_before, user.password_hash)
-    }
-
-    @Test
-    fun `someone elses session can not change the password`() {
-        val user = makeUser(803, old_password)
-        val hash_before = user.password_hash
-
-        assertFalse(user.changeUserPassword(old_password.toCharArray(), new_password.toCharArray(), sessionFor(makeUser(804))))
-        assertEquals(hash_before, user.password_hash)
-    }
-}
+// pswchange test is in LinkSecurity

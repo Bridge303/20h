@@ -62,14 +62,7 @@ class User(
         println("Your user name is now $given_user_name")
     }
 
-   // check the current password, store only the new hash, and log out everywhere
-    fun changeUserPassword(current_password : CharArray, new_password : CharArray, session : Session) : Boolean {
-        if (!isOwnSession(session)) { println("You can only change your own password."); return false }
-        if (!PasswordHasher.verify(current_password, password_hash)) { println("Current password is wrong."); return false }
-        password_hash = PasswordHasher.hash(new_password)
-        SessionStore.endAllSessionsForUser(user_ID)
-        return true
-    }
+   // deleted change psw bc its didn't use the database. It's now in accountRepository file.
 
     fun changeUserEmail(){
 

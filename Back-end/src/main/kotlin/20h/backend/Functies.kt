@@ -6,8 +6,10 @@ import Security.SessionStore
 import Security.Session
 import Repository.AccountRepository
 import Repository.LinkRepository
+import Repository.LinkRow
 import Repository.LocationRepository
 import Repository.LocationRow
+import Security.isStrongPassword
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
@@ -66,6 +68,9 @@ fun searchForUserInDatabase(userID : Int) : User? {
     )
 }
 
+
+//               ALERTS:             //
+
 fun checkActivity(accountId: Long, thresholdHours: Int): ActivityStatus  {
     val latest = LocationRepository.findByAccountId(accountId)
     if (latest == null) {
@@ -94,13 +99,30 @@ fun alertWhenNoActivityDetected(accountId: Long): List<Long> {
     return alerted
 }
 
+// When there is simply no connection with the phone (It gives back no connection like : dead battery, broken phone, no internet....)
+fun alertWhenNoConnectionEstablishedWithUser(){
+    //pass
+}
+
+
+//         LOCATION         //
+
 // Latest location of someone, only if the viewer is allowed to see it
 fun checkLatestLocation(viewerId: Long, supervisedId: Long): LocationRow? {
     if (!LinkRepository.canSeeLocation(viewerId, supervisedId)) return null
     return LocationRepository.findByAccountId(supervisedId)
 }
 
-// TODO 1: call LinkRepository.request, who is requestedBy?
+// Latest location of someone the logged-in user supervises, or null if that's not allowed.
+fun latestLocationOf(supervisedId: Long, session: Session): LocationRow? {
+    val me = session.user_ID.toLong()
+    return checkLatestLocation(me, supervisedId)
+}
+
+
+//          LINKS:              //
+
+// TODO 1: call LinkRepository.request
 fun requestLink(supervisorId: Long, supervisedId: Long, session: Session) {
     val me = session.user_ID.toLong()
     LinkRepository.request(supervisorId, supervisedId, me)
@@ -110,6 +132,12 @@ fun requestLink(supervisorId: Long, supervisedId: Long, session: Session) {
 fun acceptLink(supervisorId: Long, supervisedId: Long, session: Session): Boolean {
     val me = session.user_ID.toLong()
     return LinkRepository.accept(supervisorId, supervisedId, me)
+}
+
+//remove link
+fun removeLink(supervisorId: Long, supervisedId: Long, session: Session): Boolean {
+    val me = session.user_ID.toLong()
+    return LinkRepository.remove(supervisorId, supervisedId, me)
 }
 
 // Called by the supervised person (grandma)
@@ -134,12 +162,11 @@ fun setMyInactivityThreshold(supervisedId: Long, hours: Int, session: Session): 
     )
 }
 
-//remove link
-fun removeLink(supervisorId: Long, supervisedId: Long, session: Session): Boolean {
+// Link requests sent to the logged-in user that still needs an answer.
+fun myPendingRequests(session: Session): List<LinkRow> {
     val me = session.user_ID.toLong()
-    return LinkRepository.remove(supervisorId, supervisedId, me)
+    return LinkRepository.findPendingFor(me)
 }
-
 
 //IDEA
 //registerNewDevice(account, newPublicKey, proof):
@@ -151,12 +178,24 @@ fun removeLink(supervisorId: Long, supervisedId: Long, session: Session): Boolea
 //notify ???
 
 
-// When there is simply no connection with the phone (It gives back no connection like : dead battery, broken phone, no internet....)
-fun alertWhenNoConnectionEstablishedWithUser(){
-    //pass
+//          accounts:               //
+
+fun changePassword(currentPassword: CharArray, newPassword: CharArray, session: Session): Boolean {
+    val me = session.user_ID.toLong()
+    val account = AccountRepository.findById(me) ?: return false
+
+    if (!PasswordHasher.verify(currentPassword, account.passwordHash)) {
+        return false
+    }
+
+    if (!isStrongPassword(newPassword)) return false
+
+    val newHash = PasswordHasher.hash(newPassword)
+    if (!AccountRepository.updatePasswordHash(me, newHash)) return false
+
+    SessionStore.endAllSessionsForUser(session.user_ID)
+    return true
 }
-
-
 
 //          No account yet or needed :          //
 
