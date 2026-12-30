@@ -63,6 +63,15 @@ CREATE TABLE IF NOT EXISTS `links` (
     CONSTRAINT `fk_links_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- password_resets: the code for "forgot password". One row per account, a new code replaces the old one
+CREATE TABLE IF NOT EXISTS `password_resets` (
+    `account_id` bigint unsigned NOT NULL,
+    `code_hash` varchar(255) NOT NULL, -- never the code itself
+    `expires_at` DATETIME NOT NULL,
+    PRIMARY KEY (`account_id`),
+    CONSTRAINT `fk_password_resets_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- locations
 CREATE TABLE IF NOT EXISTS `locations` (
     `id` bigint unsigned NOT NULL AUTO_INCREMENT,
