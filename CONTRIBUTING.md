@@ -20,7 +20,8 @@ Ask the person who wrote a table or class before you change it.
 
 ## Commits
 
-Use a short title that says what changed, then a list:
+Use a short title that says what changed, then a list like in the example below :
+
 
 ```
 Check and save incoming locations
@@ -61,5 +62,7 @@ The repo is public. Keep out passwords, tokens, `.env` files, database backups, 
 ## When you make a big choice
 
 If a choice is hard to undo, write a decision record. Copy [the template](Documentation/Back-end/adr-(Decisions-records)/template.md), use the next number, and add it to the same pull request.
+
+If a choice is made for a specific reason make sure to write a decision record.
 
 Changes that a user or teammate would notice also get a line under "Unreleased" in the [changelog](CHANGELOG.md).

@@ -39,6 +39,7 @@ mysql> source Back-end/src/main/resources/Database-blueprint/schema.sql
 3. Tell the server how to reach it. Use your own MySQL user and password, and never commit them.
 
 In the terminal (this lasts until you close it):
+Or use System Environment Variables
 
 ```powershell
 $env:DB_URL = "jdbc:mysql://localhost:3306/20h?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
