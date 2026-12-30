@@ -1,8 +1,10 @@
 package Functions
 
+import Security.KnownPhones
 import Security.LoginLimiter
 import Classes.*
 import Security.PasswordHasher
+import Security.hashToken
 import Security.SessionStore
 import Security.Session
 import Repository.AccountRepository
@@ -13,6 +15,7 @@ import Repository.LocationRow
 import Security.isStrongPassword
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+
 
 //         Server sided functions           //
 
@@ -194,7 +197,8 @@ fun myPendingRequests(session: Session): List<LinkRow> {
 //          accounts:               //
 
 // Someone with your unlocked phone can't keep guessing: 5 tries every 15 minutes, just like login.
-fun changePassword(currentPassword: CharArray, newPassword: CharArray, session: Session): PasswordChangeResult {
+// phoneToken: the one this phone got when it logged in, so it stays a known phone
+fun changePassword(currentPassword: CharArray, newPassword: CharArray, session: Session, phoneToken: String? = null): PasswordChangeResult {
     val me = session.user_ID.toLong()
     val limiterKey = "change-password:$me"      // its own count, so this never blocks the normal login
     if (!LoginLimiter.allowTry(limiterKey)) return PasswordChangeResult.TOO_MANY_TRIES
@@ -206,9 +210,11 @@ fun changePassword(currentPassword: CharArray, newPassword: CharArray, session: 
     if (!isStrongPassword(newPassword, account.email)) return PasswordChangeResult.WEAK_PASSWORD
 
     val newHash = PasswordHasher.hash(newPassword)
-    if (!AccountRepository.updatePasswordHash(me, newHash)) return PasswordChangeResult.ACCOUNT_NOT_FOUND
+    // Only if nobody changed the password in the meantime, so this can't undo a "forgot password" of the owner
+    if (!AccountRepository.replacePasswordHash(me, account.passwordHash, newHash)) return PasswordChangeResult.WRONG_PASSWORD
 
-    SessionStore.endAllSessionsForUser(session.user_ID)
+    lockOutEveryoneElse(me, keepPhone = phoneToken)
+    sendPasswordChangedEmail(account.email)
     return PasswordChangeResult.PASSWORD_CHANGED
 }
 
@@ -224,18 +230,33 @@ fun changePassword(currentPassword: CharArray, newPassword: CharArray, session: 
 // Only used to make an unknown email take as long as a wrong password
 private val FAKE_HASH = PasswordHasher.hash("not-a-real-password".toCharArray())
 
-fun login(user_given_email : String, user_given_password : String) : UserLoginResult {
+// phoneToken: the one this phone got at an earlier login or password reset. The app sends it if it has one.
+fun login(user_given_email : String, user_given_password : String, phoneToken : String? = null) : UserLoginResult {
     val email = cleanEmail(user_given_email)
-    if (!LoginLimiter.allowTry(email)) return UserLoginResult.TOO_MANY_TRIES
-
     val account = AccountRepository.findByEmail(email)
+
+    // A known phone has its own tries. All strangers together share the tries of this email.
+    val isKnownPhone = phoneToken != null && KnownPhones.isKnown(account?.id ?: 0, phoneToken)
+    val limiterKey = if (isKnownPhone) "known-phone:${hashToken(phoneToken!!)}" else email
+    if (!LoginLimiter.allowTry(limiterKey)) return UserLoginResult.TOO_MANY_TRIES
+
     if (account == null) { //issue #62
         PasswordHasher.verify(user_given_password.toCharArray(), FAKE_HASH) // only to take as long as a wrong password.
         return UserLoginResult.INVALID_CREDENTIALS
     }
     if (!PasswordHasher.verify(user_given_password.toCharArray(), account.passwordHash)) { return UserLoginResult.INVALID_CREDENTIALS }
 
-    LoginLimiter.reset(email)
+    LoginLimiter.reset(limiterKey)
     val token = SessionStore.createSession(account.id.toInt())
-    return UserLoginResult.USER_LOGIN_SUCCES(token)
+    val newPhoneToken = if (isKnownPhone) phoneToken!! else KnownPhones.remember(account.id)
+
+    // Was the password changed while we were checking the old one? Then this login doesn't count.
+    // Otherwise a hacker with the old password could slip in at the exact moment the owner resets it.
+    if (AccountRepository.findById(account.id)?.passwordHash != account.passwordHash) {
+        SessionStore.endSession(token)
+        KnownPhones.forget(account.id, newPhoneToken)
+        return UserLoginResult.INVALID_CREDENTIALS
+    }
+    if (!isKnownPhone) sendNewPhoneEmail(account.id, account.email)
+    return UserLoginResult.USER_LOGIN_SUCCES(token, newPhoneToken)
 }

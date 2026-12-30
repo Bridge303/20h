@@ -4,22 +4,30 @@ import Classes.PasswordResetResult
 import Email.emailSender
 import Repository.AccountRepository
 import Repository.PasswordResetRepository
+import Security.KnownPhones
 import Security.LoginLimiter
 import Security.PasswordHasher
 import Security.SessionStore
+import Security.hashToken
 import Security.isStrongPassword
 import java.security.SecureRandom
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private const val CODE_LENGTH = 8
+// No I, O, 0 and 1, because they look too much alike
+private const val CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+private const val CODE_LENGTH = 12
 private const val CODE_VALID_MINUTES = 15L
 private val random = SecureRandom()
 
-// Checked when there is no code, so that takes just as long as a wrong code
-private val NO_CODE_HASH = PasswordHasher.hash(newCode().toCharArray())
+// 32 characters and 12 places: far too many possibilities to guess, even without a limit on tries.
+// A limit would be dangerous here: a hacker could use up the tries, and then the real owner is blocked.
+private fun newCode(): String = String(CharArray(CODE_LENGTH) { CODE_CHARACTERS[random.nextInt(CODE_CHARACTERS.length)] })
 
-private fun newCode(): String = String(CharArray(CODE_LENGTH) { '0' + random.nextInt(10) }) // The "0" is there to make the number->characters to form a string
+// People may type it in small letters, with or without the dashes
+private fun cleanCode(code: String): String = code.filter { it.isLetterOrDigit() }.uppercase()
 
 // Step 1: emails a code. Returns nothing on purpose: the app ALWAYS says
 // "If this account exists, we've sent a code", so nobody learns who has an account.
@@ -27,54 +35,84 @@ private fun newCode(): String = String(CharArray(CODE_LENGTH) { '0' + random.nex
 fun requestPasswordReset(user_given_email: String) {
     val email = cleanEmail(user_given_email)
     if (!LoginLimiter.allowTry("reset-request:$email")) return      // don't flood someone's inbox
-    BackgroundWork.start("send reset code") { sendResetCode(email) } // Starts a Thread so you cant see the waiting time if its a real Email
+    BackgroundWork.searches.start("send reset code") { sendResetCode(email) } // Starts a Thread so you cant see the waiting time if its a real Email
 }
 
 private fun sendResetCode(email: String) {
     val account = AccountRepository.findByEmail(email) ?: return
     val code = newCode()
-    val expiresAt = LocalDateTime.now(ZoneOffset.UTC).plusMinutes(CODE_VALID_MINUTES)
+    val now = LocalDateTime.now(ZoneOffset.UTC)
 
-    PasswordResetRepository.save(account.id, PasswordHasher.hash(code.toCharArray()), expiresAt)
-    emailSender.send(
-        to = account.email,
-        subject = "Your 20h code",
-        text = "Your code to choose a new password is: ${code.chunked(4).joinToString(" ")}\n" +
-                "It works for $CODE_VALID_MINUTES minutes.\n\n" +
-                "Wasn't this you? Then ignore this email and never share the code."
-    )
+    PasswordResetRepository.deleteExpired(account.id, now)
+    PasswordResetRepository.save(account.id, hashToken(code), now.plusMinutes(CODE_VALID_MINUTES))
+    BackgroundWork.emails.start("send reset code email") {
+        emailSender.send(
+            to = account.email,
+            subject = "Your 20h code",
+            text = "Your code to choose a new password is: ${code.chunked(4).joinToString("-")}\n" +
+                    "It works for $CODE_VALID_MINUTES minutes.\n\n" +
+                    "Wasn't this you? Then ignore this email and never share the code."
+        )
+    }
 }
 
 // Step 2: checks the code and saves the new password
 fun resetPassword(user_given_email: String, user_given_code: String, new_password: String): PasswordResetResult {
     val email = cleanEmail(user_given_email)
-    val code = user_given_code.filterNot { it.isWhitespace() }
 
-    // First, so a weak password doesn't cost a try
+    // First, so a weak password doesn't use up the code
     if (!isStrongPassword(new_password.toCharArray(), email)) return PasswordResetResult.WEAK_PASSWORD
 
-    // Counted per email and not per code: asking for a new code doesn't give new tries
-    if (!LoginLimiter.allowTry("reset-code:$email")) return PasswordResetResult.TOO_MANY_TRIES
-
-    // An unknown email does exactly the same work as a known one, so it takes just as long (account 0 never exists)
-    val account = AccountRepository.findByEmail(email)  // Delay for search is minimal when Hit Or Miss so no worries about a leak here
-    val codeHash = PasswordResetRepository.findCodeHash(account?.id ?: 0, LocalDateTime.now(ZoneOffset.UTC))
-    val codeIsRight = PasswordHasher.verify(code.toCharArray(), codeHash ?: NO_CODE_HASH)
-    if (account == null || codeHash == null || !codeIsRight) return PasswordResetResult.WRONG_CODE
-    if (!PasswordResetRepository.use(account.id, codeHash)) return PasswordResetResult.WRONG_CODE
+    // Searches for the CODE and not for the email. So a wrong code gives no clue about whether the email exists
+    val codeHash = hashToken(cleanCode(user_given_code))
+    val accountId = PasswordResetRepository.findAccountId(codeHash, LocalDateTime.now(ZoneOffset.UTC)) ?: return PasswordResetResult.WRONG_CODE
+    val account = AccountRepository.findById(accountId) ?: return PasswordResetResult.WRONG_CODE
+    if (cleanEmail(account.email) != email) return PasswordResetResult.WRONG_CODE       // a code of another account
+    if (!PasswordResetRepository.use(accountId, codeHash)) return PasswordResetResult.WRONG_CODE
 
     AccountRepository.updatePasswordHash(account.id, PasswordHasher.hash(new_password.toCharArray()))
-    SessionStore.endAllSessionsForUser(account.id.toInt())          // also logs out a hacker
-    LoginLimiter.reset("reset-code:$email")
-    LoginLimiter.reset(email)                                       // too many wrong logins? You can log in again now
+    PasswordResetRepository.deleteAll(account.id)       // the other codes stop working too
+    lockOutEveryoneElse(account.id)
+    sendPasswordChangedEmail(account.email)
 
-    BackgroundWork.start("send password changed email") {
+    // Not logged in yet, but this phone is known now. So a hacker can't block the login that comes next.
+    return PasswordResetResult.PASSWORD_CHANGED(KnownPhones.remember(account.id))
+}
+
+// After every password change: ends all sessions and forgets all known phones.
+// keepPhone is the phone that made the change.
+// Does NOT cancel open reset codes. A hacker who is logged in could change the password again and again,
+// and cancel every code the owner asks for. Those codes only go to the owner's inbox, so they are safe.
+internal fun lockOutEveryoneElse(accountId: Long, keepPhone: String? = null) {
+    SessionStore.endAllSessionsForUser(accountId.toInt())
+    KnownPhones.forgetAll(accountId, except = keepPhone)
+}
+
+// Important: Ben must get this warning. It can't be flooded, because you only get here with the right code or password
+internal fun sendPasswordChangedEmail(email: String) {
+    BackgroundWork.importantEmails.start("send password changed email") {
         emailSender.send(
-            to = account.email,
+            to = email,
             subject = "Your 20h password was changed",
             text = "Your password was just changed, and you are logged out everywhere.\n\n" +
                     "Wasn't this you? Choose a new password right away with \"Forgot password\" in the app."
         )
     }
-    return PasswordResetResult.PASSWORD_CHANGED
+}
+
+// After a login with the right password on a phone we don't know yet.
+// At most 5 per 15 minutes: a hacker who knows the password could log in again and again to flood the inbox.
+// The first warnings always arrive, only the extra ones are skipped.
+internal fun sendNewPhoneEmail(accountId: Long, email: String) {
+    if (!LoginLimiter.allowTry("new-phone-email:$accountId")) return
+    val time = LocalDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("d MMMM 'at' HH:mm", Locale.ENGLISH))
+    BackgroundWork.importantEmails.start("send new phone email") {
+        emailSender.send(
+            to = email,
+            subject = "New login to your 20h account",
+            text = "Someone just logged in to your account on a new phone, on $time (UTC).\n\n" +
+                    "Was this you? Then you don't have to do anything.\n" +
+                    "Wasn't this you? Choose a new password right away with \"Forgot password\" in the app. That logs everyone out."
+        )
+    }
 }

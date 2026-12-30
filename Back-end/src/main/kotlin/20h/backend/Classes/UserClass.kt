@@ -6,7 +6,8 @@ import Security.SessionStore
 
 
 sealed class UserLoginResult(val message: String, val httpStatus: Int) {
-    data class USER_LOGIN_SUCCES(val token: String) : UserLoginResult("Login successful", 200)   // carries the token
+    // token: proves who you are, send it with every request. phoneToken: the phone keeps this, also after logging out (see KnownPhones)
+    data class USER_LOGIN_SUCCES(val token: String, val phoneToken: String) : UserLoginResult("Login successful", 200)
     object INVALID_CREDENTIALS : UserLoginResult("Email or password is incorrect", 401)     // no extra data needed
     object TOO_MANY_TRIES : UserLoginResult("Too many tries, please wait 15 minutes", 429)
 }

@@ -63,13 +63,26 @@ CREATE TABLE IF NOT EXISTS `links` (
     CONSTRAINT `fk_links_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- password_resets: the code for "forgot password". One row per account, a new code replaces the old one
-CREATE TABLE IF NOT EXISTS `password_resets` (
+-- password_resets: the codes for "forgot password". They only live 15 minutes,
+-- so throwing the table away does no harm. That way everybody gets the newest version of it.
+DROP TABLE IF EXISTS `password_resets`;
+CREATE TABLE `password_resets` (
+    `code_hash` char(64) NOT NULL, -- never the code itself
     `account_id` bigint unsigned NOT NULL,
-    `code_hash` varchar(255) NOT NULL, -- never the code itself
     `expires_at` DATETIME NOT NULL,
-    PRIMARY KEY (`account_id`),
+    PRIMARY KEY (`code_hash`),
+    KEY `idx_password_resets_account` (`account_id`),
     CONSTRAINT `fk_password_resets_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- known_phones: phones someone really logged in with. They get their own login tries
+CREATE TABLE IF NOT EXISTS `known_phones` (
+    `token_hash` char(64) NOT NULL, -- never the token itself
+    `account_id` bigint unsigned NOT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`token_hash`),
+    KEY `idx_known_phones_account` (`account_id`),
+    CONSTRAINT `fk_known_phones_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS `sessions`(

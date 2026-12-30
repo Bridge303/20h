@@ -1,5 +1,5 @@
 package Classes
-
+// CHANGING = Knowing current password 
 enum class PasswordChangeResult(val message: String, val httpStatus: Int) {
     PASSWORD_CHANGED("Your password is changed, please log in again", 200),
     WRONG_PASSWORD("Your current password is incorrect", 403),      // not 401: the user IS logged in

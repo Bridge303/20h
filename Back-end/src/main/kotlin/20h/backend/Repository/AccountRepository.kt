@@ -65,4 +65,14 @@ object AccountRepository {
         emergencyContactName = getString("emergency_contact_name"),
         emergencyContactPhone = getString("emergency_contact_phone")
     )
+
+    // Changes the password only if it is still the old one. Returns false if somebody else was first.
+    fun replacePasswordHash(accountId: Long, oldHash: String, newHash: String): Boolean = DatabaseConnection.withConnection { conn ->
+        conn.prepareStatement("UPDATE accounts SET password_hash = ? WHERE id = ? AND password_hash = ?").use { stmt ->
+            stmt.setString(1, newHash)
+            stmt.setLong(2, accountId)
+            stmt.setString(3, oldHash)
+            stmt.executeUpdate() == 1
+        }
+    }
 }
