@@ -72,6 +72,17 @@ CREATE TABLE IF NOT EXISTS `password_resets` (
     CONSTRAINT `fk_password_resets_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE IF NOT EXISTS `sessions`(
+    `session_id` bigint unsigned NOT NULL AUTO_INCREMENT,
+    `account_id` bigint unsigned NOT NULL,
+    `token_hash` varchar(64) NOT NULL,
+    `expires_at` DATETIME NOT NULL,
+    PRIMARY KEY (`session_id`),
+    UNIQUE KEY `uq_token_hash` (`token_hash`),
+    CONSTRAINT `fk_sessions_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+
 -- locations
 CREATE TABLE IF NOT EXISTS `locations` (
     `id` bigint unsigned NOT NULL AUTO_INCREMENT,
