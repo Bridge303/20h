@@ -95,6 +95,15 @@ CREATE TABLE IF NOT EXISTS `sessions`(
     CONSTRAINT `fk_sessions_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE IF NOT EXISTS `invite_code`(
+    `account_id` bigint unsigned NOT NULL,
+    `invite-code_hash` varchar(64) NOT NULL,
+    `owner_role` enum('supervisor','supervised') NOT NULL,
+    `expires_at` DATETIME NOT NULL,
+    PRIMARY KEY (`invite-code_hash`),
+    CONSTRAINT `fk_invite_code_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE,
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 
 -- locations
 CREATE TABLE IF NOT EXISTS `locations` (
