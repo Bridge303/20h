@@ -16,7 +16,7 @@ object LoginLimiter {
     fun allowTry(email: String, now: Instant = Instant.now()): Boolean {
         tries.values.removeIf { it.started.plus(WINDOW).isBefore(now) }      // forget old ones
         val current = tries.merge(email, Tries(1, now)) { old, _ -> Tries(old.count + 1, old.started) }
-        return current!!.count <= MAX_TRIES
+        return current!!.count <= MAX_TRIES // True or False Depending if current count is greater/smaller then Max Tries (5)
     }
 
     // Call this after a correct login
