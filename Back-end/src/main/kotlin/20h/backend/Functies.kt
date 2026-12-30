@@ -24,16 +24,6 @@ enum class ActivityStatus { //for line 96
 
 //OLD SYSTEM FUNCTIONS
 
-// Get a new location for user given
-fun getNewLocation(user : User) : Location {
-    var locationExmple =  Location(
-        1.21,
-        1.21,
-        1.23
-    )
-    return locationExmple
-}
-
 // change the timer for when the sever should ping 
 fun changeTimeAlert() { //I think that check activity already does this.
     // pass
@@ -132,6 +122,16 @@ fun latestLocationOf(supervisedId: Long, session: Session): LocationRow? {
     return checkLatestLocation(me, supervisedId)
 }
 
+fun saveMyLocation (latitude: Double, longitude: Double, errorRadius: Int?, session: Session): Boolean {
+    if (latitude < -90  || latitude > 90) {return false}
+    if (longitude < -180 || longitude > 180) {return false}
+    if (errorRadius !in 0..65535 && errorRadius != null) {return false}
+
+    val me = session.user_ID.toLong()
+    LocationRepository.create(me, latitude, longitude, errorRadius, recordedAt = LocalDateTime.now(ZoneOffset.UTC))
+    return true
+}
+
 
 //          LINKS:              //
 
@@ -188,7 +188,7 @@ fun myPendingRequests(session: Session): List<LinkRow> {
 //else:
 //// who or what must vouch for this key?
 //save key as PENDING or TRUSTED?
-//notify ???
+//notify ?
 
 
 //          accounts:               //

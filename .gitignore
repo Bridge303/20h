@@ -43,3 +43,4 @@ out/
 .env
 .idea/dataSources.local.xml
 .idea/dataSources/
+Back-end/src/test/resources/database/test-data.sql
