@@ -51,6 +51,7 @@ erDiagram
     accounts ||--o{ links : "supervises"
     accounts ||--o{ links : "is supervised"
     accounts ||--o{ locations : "sends"
+    accounts ||--o{ invite_code : "creates"
     accounts {
         bigint id PK
         varchar email UK
@@ -64,6 +65,13 @@ erDiagram
         tinyint can_see_location
         tinyint gets_alerts
         tinyint inactivity_threshold_hours
+    }
+    invite_code {
+        bigint account_id FK
+        varchar code_hash PK
+        enum owner_role
+        datatime expires_at
+        
     }
     locations {
         bigint id PK
@@ -81,7 +89,7 @@ The symbols at the ends of a line show how many rows can belong together.
 | Symbol | Where | Means |
 | --- | --- | --- |
 | Two short stripes | At `accounts` | Exactly one |
-| Circle with a fork | At `links` and `locations` | Zero or more |
+| Circle with a fork | At `links`, `locations` and `invite_code` | Zero or more |
 
 The "sends" line reads: one account has zero or more locations, and each location belongs to exactly one account. `links` has two lines to `accounts`, because every link needs a supervisor and a supervised person.
 
@@ -126,3 +134,5 @@ Deleting an account also deletes its links and locations. Locations older than 3
 | Movement is not checked | A phone lying still for 20 hours looks fine as long as it keeps sending |
 | End-to-end encryption is planned, not built | The server needs readable coordinates today, so this changes the design |
 | `FamilyTree` exists only in memory | It has no table and is not connected to links |
+| Expired invite codes stay in the table | They don't work anymore, but nothing deletes them |
+| Making a new invite code doesn't stop the old one | Both work until they expire or are used |

@@ -17,7 +17,6 @@ import Functions.changePassword
 import Functions.latestLocationOf
 import Functions.login
 import Functions.myPendingRequests
-import Functions.requestLink
 import Functions.setMyInactivityThreshold
 import Functions.setMyLocationSharing
 import Functions.removeLink
@@ -286,21 +285,21 @@ class LinkSessionTest : LinkTestBase() {
 
     @Test
     fun `ben can not accept his own request`() { // Test's if the user sending the link request can accept it himself (should be false)
-        requestLink(ben, grandma, loginAs(ben))
+        LinkRepository.request(ben, grandma, requestedBy = ben)
         assertFalse(acceptLink(ben, grandma, loginAs(ben)))
         assertTrue(LinkRepository.findSupervisorsOf(grandma).isEmpty())
     }
 
     @Test
     fun `grandma can accept the request`() {
-        requestLink(ben, grandma, loginAs(ben))
+        LinkRepository.request(ben, grandma, requestedBy = ben)
         assertTrue(acceptLink(ben, grandma, loginAs(grandma)))
         assertEquals(listOf(ben), LinkRepository.findSupervisorsOf(grandma).map { it.supervisorId })
     }
 
     @Test
     fun `a stranger can not request a link for two other people`() {
-        assertFailsWith<IllegalArgumentException> { requestLink(ben, grandma, loginAs(stranger)) }
+        assertFailsWith<IllegalArgumentException> { LinkRepository.request(ben, grandma, requestedBy = stranger) }
     }
 
     @Test
@@ -330,16 +329,16 @@ class LinkRemoveTest : LinkTestBase() {
 
     @Test
     fun `grandma can decline a request`() {
-        requestLink(ben, grandma, loginAs(ben))
+        LinkRepository.request(ben, grandma, requestedBy = ben)
         assertTrue(removeLink(ben, grandma, loginAs(grandma)))
         assertFalse(acceptLink(ben, grandma, loginAs(grandma)))     // nothing left to accept
     }
 
     @Test
     fun `ben can take back his own request`() {
-        requestLink(ben, grandma, loginAs(ben))
+        LinkRepository.request(ben, grandma, requestedBy = ben)
         assertTrue(removeLink(ben, grandma, loginAs(ben)))
-        requestLink(ben, grandma, loginAs(ben))                     // asking again works
+        LinkRepository.request(ben, grandma, requestedBy = ben)                     // asking again works
     }
 
     @Test
@@ -376,14 +375,14 @@ class LinkPendingTest : LinkTestBase() {
 
     @Test
     fun `grandma sees the request and ben does not see his own`() {
-        requestLink(ben, grandma, loginAs(ben))
+        LinkRepository.request(ben, grandma, requestedBy = ben)
         assertEquals(ben, myPendingRequests(loginAs(grandma)).single().supervisorId)
         assertTrue(myPendingRequests(loginAs(ben)).isEmpty())
     }
 
     @Test
     fun `it also works when ben asks grandma to supervise him`() {
-        requestLink(grandma, ben, loginAs(ben))
+        LinkRepository.request(grandma, ben, requestedBy = ben)
         assertEquals(ben, myPendingRequests(loginAs(grandma)).single().supervisedId) //single gives you the only item in a list, and fails if there are zero or more than one.
         assertTrue(myPendingRequests(loginAs(ben)).isEmpty())
     }
@@ -396,7 +395,7 @@ class LinkPendingTest : LinkTestBase() {
 
     @Test
     fun `a stranger sees nothing`() {
-        requestLink(ben, grandma, loginAs(ben))
+        LinkRepository.request(ben, grandma, requestedBy = ben)
         assertTrue(myPendingRequests(loginAs(stranger)).isEmpty())
     }
 

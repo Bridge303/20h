@@ -24,10 +24,10 @@ private val random = SecureRandom()
 
 // 32 characters and 12 places: far too many possibilities to guess, even without a limit on tries.
 // A limit would be dangerous here: a hacker could use up the tries, and then the real owner is blocked.
-private fun newCode(): String = String(CharArray(CODE_LENGTH) { CODE_CHARACTERS[random.nextInt(CODE_CHARACTERS.length)] })
+internal fun newCode(): String = String(CharArray(CODE_LENGTH) { CODE_CHARACTERS[random.nextInt(CODE_CHARACTERS.length)] }) //changed to internal bc invite code needs it
 
 // People may type it in small letters, with or without the dashes
-private fun cleanCode(code: String): String = code.filter { it.isLetterOrDigit() }.uppercase()
+internal fun cleanCode(code: String): String = code.filter { it.isLetterOrDigit() }.uppercase() //changed to internal bc invite code needs it
 
 // Step 1: emails a code. Returns nothing on purpose: the app ALWAYS says
 // "If this account exists, we've sent a code", so nobody learns who has an account.

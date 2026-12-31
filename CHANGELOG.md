@@ -15,13 +15,16 @@
 - Sign-up, with checks on name, email, phone number and password.
 - Login with a token that is valid for 30 days.
 - Password change, which logs out every device.
-- Links between accounts: request, accept, remove, and see waiting requests.
+- Links between accounts: request with an invite code, accept, remove, and see waiting requests.
 - Location sharing per link. It is off until the supervised person turns it on.
 - An inactivity limit per supervisor, from 1 to 72 hours, with 20 as the default.
 - A check that finds which supervisors need an alert. It only prints the alert for now.
 - MySQL storage for accounts, links and locations.
 - Automatic deletion of locations older than 30 days.
 - Tests on every push through GitHub Actions.
+- Invite codes to connect two accounts. A code works once and expires after 15 minutes.
+- Link requests need an invite code, so nobody can find accounts or send requests by trying account IDs.
+- `requestLink`, which took account IDs.
 
 ### Changed
 

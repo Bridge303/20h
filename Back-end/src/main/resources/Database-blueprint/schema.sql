@@ -97,10 +97,10 @@ CREATE TABLE IF NOT EXISTS `sessions`(
 
 CREATE TABLE IF NOT EXISTS `invite_code`(
     `account_id` bigint unsigned NOT NULL,
-    `invite-code_hash` varchar(64) NOT NULL,
+    `code_hash` varchar(64) NOT NULL,
     `owner_role` enum('supervisor','supervised') NOT NULL,
     `expires_at` DATETIME NOT NULL,
-    PRIMARY KEY (`invite-code_hash`),
+    PRIMARY KEY (`code_hash`),
     CONSTRAINT `fk_invite_code_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

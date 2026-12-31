@@ -10,13 +10,6 @@ object LocationRepository {
     private const val COLUMNS =
         "id, account_id, latitude, longitude, error_radius_m, recorded_at"
 
-    fun findById(id: Long): LocationRow? = DatabaseConnection.withConnection { conn ->
-        conn.prepareStatement("SELECT $COLUMNS FROM locations WHERE id = ?").use { st ->
-            st.setLong(1, id)
-            st.executeQuery().use { rs -> if (rs.next()) rs.toLocationRow() else null }
-        }
-    }
-
     fun findByAccountId(accountId: Long): LocationRow? = DatabaseConnection.withConnection { conn ->
         conn.prepareStatement("SELECT $COLUMNS FROM locations WHERE account_id = ? ORDER BY recorded_at DESC LIMIT 1").use { st ->
             st.setLong(1, accountId)

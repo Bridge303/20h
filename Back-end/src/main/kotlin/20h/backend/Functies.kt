@@ -138,12 +138,6 @@ fun saveMyLocation (latitude: Double, longitude: Double, errorRadius: Int?, sess
 
 //          LINKS:              //
 
-// TODO 1: call LinkRepository.request
-fun requestLink(supervisorId: Long, supervisedId: Long, session: Session) {
-    val me = session.user_ID.toLong()
-    LinkRepository.request(supervisorId, supervisedId, me)
-}
-
 // TODO 2: get "me", then call LinkRepository.accept
 fun acceptLink(supervisorId: Long, supervisedId: Long, session: Session): Boolean {
     val me = session.user_ID.toLong()

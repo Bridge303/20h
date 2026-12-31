@@ -108,7 +108,8 @@ Login and password change each allow 5 tries per 15 minutes. A password needs 12
 
 | Function | Who may call it | Returns |
 | --- | --- | --- |
-| `requestLink(supervisorId, supervisedId, session)` | Either of the two people | nothing |
+| `createInviteCode(ownerRole, session)` | Anyone logged in | the plain code, valid for 15 minutes. Only its hash is saved |
+| `useInviteCode(typed_code, session)` | Anyone logged in, except the person who made the code | an `InviteCodeResult`, see below |
 | `acceptLink(supervisorId, supervisedId, session)` | The person who did not send the request | true if a request was accepted |
 | `removeLink(supervisorId, supervisedId, session)` | Either of the two people | true if a link or request was removed |
 | `myPendingRequests(session)` | Anyone logged in | requests waiting for your answer |
@@ -116,6 +117,16 @@ Login and password change each allow 5 tries per 15 minutes. A password needs 12
 | `setMyInactivityThreshold(supervisedId, hours, session)` | The supervisor, 1 to 72 hours | true if an accepted link was changed |
 
 `removeLink` is also how you decline a request or take one back.
+
+| Result of `useInviteCode` | Meaning | Status |
+| --- | --- | --- |
+| `REQUEST_SENT` | The request is waiting for the owner of the code | 200 |
+| `WRONG_CODE` | Wrong, expired or already used | 400 |
+| `OWN_CODE` | You made this code yourself | 400 |
+| `ALREADY_LINKED` | There is already a link or an open request | 409 |
+| `TOO_MANY_TRIES` | More than 5 tries in 15 minutes | 429 |
+
+`ownerRole` is what the person who makes the code will be in the link: `supervisor` or `supervised`.
 
 TO-DO: These calls throw an exception that a future endpoint has to turn into a status code:
 

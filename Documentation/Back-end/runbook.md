@@ -54,7 +54,7 @@ mysql> source Back-end/src/main/resources/Database-blueprint/schema.sql
 mysql> SHOW TABLES FROM `20h`;
 ```
 
-You should see `accounts`, `links` and `locations`.
+You should see `accounts`, `links`, `invite_code`, `password_resets`, `known_phones`, `sessions` and `locations`.
 
 The daily cleanup of old locations needs the event scheduler:
 
@@ -69,7 +69,7 @@ mysql> SHOW EVENTS FROM `20h`;
 1. Open your connection as root.
 2. Choose File > Open SQL Script and pick `schema.sql` from `Back-end/src/main/resources/Database-blueprint/`.
 3. Click the lightning bolt to run the whole file.
-4. Click the refresh icon next to Schemas on the left. `20h` should be there with `accounts`, `links` and `locations`.
+4. Click the refresh icon next to Schemas on the left. `20h` should be there with `accounts`, `links`, `invite_code`, `password_resets`, `known_phones`, `sessions` and `locations`.
 5. Open a new query tab and run the three event scheduler lines above, without `mysql>`.
 
 ### About the event scheduler
