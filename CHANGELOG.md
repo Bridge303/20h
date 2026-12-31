@@ -25,6 +25,7 @@
 - Invite codes to connect two accounts. A code works once and expires after 15 minutes.
 - Link requests need an invite code, so nobody can find accounts or send requests by trying account IDs.
 - `requestLink`, which took account IDs.
+- Sessions are saved in the database, so users stay logged in when the server restarts. Expired sessions are deleted every day.
 
 ### Changed
 

@@ -137,8 +137,7 @@ CREATE EVENT IF NOT EXISTS `ev_delete_old_locations`
   ON SCHEDULE EVERY 1 DAY
   DO DELETE FROM `20h`.`locations` WHERE `recorded_at` < NOW() - INTERVAL 30 DAY;
 
--- 2) Retention: locations older than 30 days are deleted every night.
---    Needs the MySQL event scheduler: SET GLOBAL event_scheduler = ON;
+-- 2) Delete expired sessions
 CREATE EVENT IF NOT EXISTS `ev_delete_old_sessions`
     ON SCHEDULE EVERY 1 DAY
     DO DELETE FROM `20h`.`sessions` WHERE `expires_at` < UTC_TIMESTAMP;

@@ -1,7 +1,6 @@
 import Classes.*
 import Security.PasswordHasher
 import Security.Session
-import Security.SessionStore
 import java.time.Instant
 import kotlin.test.*
 
@@ -129,24 +128,6 @@ class PasswordAndSessionTest {
     @Test
     fun `same password gives a different hash each time`() {
         assertNotEquals(PasswordHasher.hash("abc".toCharArray()), PasswordHasher.hash("abc".toCharArray()))
-    }
-
-    @Test
-    fun `token gives back the session of the right user`() {
-        val token = SessionStore.createSession(700)
-        assertEquals(700, SessionStore.findSession(token)?.user_ID)
-    }
-
-    @Test
-    fun `unknown token gives no session`() {
-        assertNull(SessionStore.findSession("not-a-real-token"))
-    }
-
-    @Test
-    fun `token stops working after logout`() {
-        val token = SessionStore.createSession(701)
-        SessionStore.endSession(token)
-        assertNull(SessionStore.findSession(token))
     }
 
     @Test

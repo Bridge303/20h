@@ -130,7 +130,6 @@ Deleting an account also deletes its links and locations. Locations older than 3
 | No login or sign-up endpoint | The app can't get a token, so it can't use `POST /locations` yet |
 | Nothing starts the alert check | No timer calls `alertWhenNoActivityDetected`, and alerts only go to the console |
 | Alerts can repeat | Nothing remembers that a supervisor was already warned |
-| Sessions are kept in memory | Everyone is logged out when the server restarts (issue #52) |
 | Movement is not checked | A phone lying still for 20 hours looks fine as long as it keeps sending |
 | End-to-end encryption is planned, not built | The server needs readable coordinates today, so this changes the design |
 | `FamilyTree` exists only in memory | It has no table and is not connected to links |

@@ -1,9 +1,13 @@
 package Security
 
+import Repository.SessionsRepository
 import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.Base64
+import java.util.Objects.hash
 import java.util.concurrent.ConcurrentHashMap
 
 // FIX 2: "Who is doing this action?" must come from the login token, never from the request.
@@ -36,21 +40,27 @@ object SessionStore {       // USING OBJECT BECAUSE IT ONLY HAS 1 MAX ITEM
     fun createSession(user_ID: Int): String {
         val bytes = ByteArray(TOKEN_BYTES).also { random.nextBytes(it) }
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-        sessions[token] = Session(user_ID, Instant.now().plus(SESSION_LIFETIME))
+        val hash = hashToken(token)
+        val expiry = LocalDateTime.now(ZoneOffset.UTC).plus(SESSION_LIFETIME)
+
+        SessionsRepository.create(user_ID.toLong(), hash, expiry)
         return token
     }
 
     // Returns null for an unknown or expired token -> the API must answer 401.
     fun findSession(token: String): Session? {
-        val session = sessions[token] ?: return null
-        if (session.isExpired()) {
-            sessions.remove(token)
-            return null
-        }
-        return session
+        val now = LocalDateTime.now(ZoneOffset.UTC)
+        val hash = hashToken(token)
+        val row = SessionsRepository.findSession(hash, now) ?: return null
+
+        return Session(row.accountId.toInt(), row.expiresAt.toInstant(ZoneOffset.UTC))
     }
 
     // Logout, or "log out everywhere" after a password change.
-    fun endSession(token: String) { sessions.remove(token) }
-    fun endAllSessionsForUser(user_ID: Int) { sessions.entries.removeIf { it.value.user_ID == user_ID } }
+    fun endSession(token: String) {
+        val hash = hashToken(token)
+        SessionsRepository.endSession(hash) }
+    fun endAllSessionsForUser(user_ID: Int) {
+        SessionsRepository.endAllSessions(user_ID.toLong())
+    }
 }

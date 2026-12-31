@@ -30,7 +30,7 @@ curl.exe http://127.0.0.1:8080/hello
 
 The answer is `Helo World!`. This only proves that the web server works; the database check happens once, at the start.
 
-Stop the server with Ctrl+C in the terminal, or with the red square in IntelliJ. Sessions are kept in memory, so stopping it logs everyone out.
+Stop the server with Ctrl+C in the terminal, or with the red square in IntelliJ. Sessions are saved in the database, so everyone stays logged in.
 
 ## HTTPS on your own machine
 
@@ -149,7 +149,7 @@ TODO, once the school server exists. At least these steps are needed:
 | The server stops at startup with a database error | MySQL is off, or the login is wrong | Start MySQL, then test the same user with the `mysql` client or "Test Connection" in Workbench |
 | `REFERENCES command denied` | The MySQL user may not create foreign keys | Run `schema.sql` as root |
 | Port 8080 is already in use | An older server is still running | Stop it with Ctrl+C or the red square, then start again |
-| Every phone suddenly gets a 401 | The server restarted and lost its sessions | Users log in again; issue #52 fixes this |
+| Every phone suddenly gets a 401 | The `sessions` table was emptied, or the server uses another database | Check `DB_URL`, then let users log in again |
 | Someone can't log in and gets a 429 | 5 tries in 15 minutes | Wait 15 minutes |
 | Times are 1 or 2 hours off | `DB_URL` has no UTC settings | Use the URL from the README |
 | Locations older than 30 days are still there | The event scheduler is off | See "Set up the database" |

@@ -36,7 +36,7 @@ object SessionsRepository {
         }
     }
 
-    fun save(accountId: Long, tokenHash: String, expiresAt: LocalDateTime) {
+    fun create(accountId: Long, tokenHash: String, expiresAt: LocalDateTime) {
         val sql = "INSERT INTO sessions (account_id, token_hash, expires_at) VALUES (?, ?, ?)"
 
         return DatabaseConnection.withConnection { conn ->

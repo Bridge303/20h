@@ -11,7 +11,7 @@ class SessionsRepositoryTest : LinkTestBase() {
     // Saves a session that is valid for 30 days and returns its hash
     private fun savedSession(accountId: Long): String {
         val hash = fakeHash()
-        SessionsRepository.save(accountId, hash, now.plusDays(30))
+        SessionsRepository.create(accountId, hash, now.plusDays(30))
         return hash
     }
 
@@ -36,7 +36,7 @@ class SessionsRepositoryTest : LinkTestBase() {
     @Test
     fun `a session stops working after it expires`() {
         val hash = fakeHash()
-        SessionsRepository.save(grandma, hash, now.plusMinutes(15))
+        SessionsRepository.create(grandma, hash, now.plusMinutes(15))
 
         assertNotNull(SessionsRepository.findSession(hash, now.plusMinutes(14)))
         assertNull(SessionsRepository.findSession(hash, now.plusMinutes(16)))
@@ -46,7 +46,7 @@ class SessionsRepositoryTest : LinkTestBase() {
     fun `the same hash can not be saved twice`() {
         val hash = savedSession(grandma)
         assertFailsWith<SQLIntegrityConstraintViolationException> {
-            SessionsRepository.save(ben, hash, now.plusDays(30))
+            SessionsRepository.create(ben, hash, now.plusDays(30))
         }
     }
 

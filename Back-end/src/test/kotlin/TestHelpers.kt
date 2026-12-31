@@ -1,7 +1,7 @@
 import Classes.User
 import Security.PasswordHasher
 import Security.Session
-import Security.SessionStore
+import java.time.Instant
 
 // Small helpers shared by ALL test files. None of them need a database.
 
@@ -15,6 +15,6 @@ fun makeUser(id: Int, password: String? = null) = User(
     user_ID = id
 )
 
-// Logs this user in, the same way login() does after a correct password
-fun sessionFor(user: User): Session =
-    SessionStore.findSession(SessionStore.createSession(user.user_ID))!!
+// A session for this user, valid for one hour. Made directly, so the account doesn't have to exist
+// and no database is needed. SessionStore itself is tested in SessionStoreTest.kt.
+fun sessionFor(user: User): Session = Session(user.user_ID, Instant.now().plusSeconds(3600))

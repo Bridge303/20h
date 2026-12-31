@@ -26,6 +26,6 @@ Only `SessionStore` can create a `Session`, so code elsewhere can't invent one.
 
 Changing a password ends every session of that account, which logs out a stolen phone.
 
-Sessions are in memory for now, so a restart logs everyone out. Issue #52 moves them to a table that stores only a hash of each token.
+Sessions are saved in the `sessions` table, so they survive a restart. The table holds only a hash of each token, so a stolen copy of the database can't be used to log in.
 
 Functions without a `Session`, such as `checkLatestLocation` and `alertWhenNoActivityDetected`, are for the server's own use. An endpoint must never pass an ID from a request into them as the person asking.
