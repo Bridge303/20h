@@ -61,7 +61,7 @@ class InviteCodeFindTest : LinkTestBase() {
         val hash = fakeHash()
         InviteCodeRepository.save(grandma, hash, OwnerRole.supervised, now.plusMinutes(15))
 
-        val row = InviteCodeRepository.find(hash, now)
+        val row = InviteCodeRepository.findInviteCode(hash, now)
         assertNotNull(row)
         assertEquals(grandma, row.accountId)
         assertEquals(OwnerRole.supervised, row.ownerRole)
@@ -69,14 +69,14 @@ class InviteCodeFindTest : LinkTestBase() {
 
     @Test
     fun `an unknown code gives null`() {
-        assertNull(InviteCodeRepository.find(fakeHash(), now))
+        assertNull(InviteCodeRepository.findInviteCode(fakeHash(), now))
     }
 
     @Test
     fun `an expired code gives null`() {
         val hash = fakeHash()
         InviteCodeRepository.save(grandma, hash, OwnerRole.supervised, now.minusMinutes(1))
-        assertNull(InviteCodeRepository.find(hash, now))
+        assertNull(InviteCodeRepository.findInviteCode(hash, now))
     }
 }
 
@@ -93,7 +93,7 @@ class InviteCodeUseTest : LinkTestBase() {
         val hash = savedCode()
         assertTrue(InviteCodeRepository.use(hash))
         assertFalse(InviteCodeRepository.use(hash))
-        assertNull(InviteCodeRepository.find(hash, now))
+        assertNull(InviteCodeRepository.findInviteCode(hash, now))
     }
 
     @Test
@@ -116,7 +116,7 @@ class CreateInviteCodeTest : LinkTestBase() {
     @Test
     fun `the code belongs to the person who is logged in`() {
         val code = createInviteCode(OwnerRole.supervised, loginAs(grandma))
-        val row = InviteCodeRepository.find(hashToken(code), now)
+        val row = InviteCodeRepository.findInviteCode(hashToken(code), now)
         assertNotNull(row)
         assertEquals(grandma, row.accountId)
         assertEquals(OwnerRole.supervised, row.ownerRole)
@@ -126,14 +126,14 @@ class CreateInviteCodeTest : LinkTestBase() {
     fun `only the hash is saved`() {
         val code = createInviteCode(OwnerRole.supervised, loginAs(grandma))
         assertEquals(12, code.length)
-        assertNull(InviteCodeRepository.find(code, now))
+        assertNull(InviteCodeRepository.findInviteCode(code, now))
     }
 
     @Test
     fun `a code works for 15 minutes`() {
         val hash = hashToken(createInviteCode(OwnerRole.supervised, loginAs(grandma)))
-        assertNotNull(InviteCodeRepository.find(hash, now.plusMinutes(14)))
-        assertNull(InviteCodeRepository.find(hash, now.plusMinutes(16)))
+        assertNotNull(InviteCodeRepository.findInviteCode(hash, now.plusMinutes(14)))
+        assertNull(InviteCodeRepository.findInviteCode(hash, now.plusMinutes(16)))
     }
 }
 

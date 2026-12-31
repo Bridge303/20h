@@ -24,7 +24,7 @@ fun useInviteCode(typed_code: String, session: Session): InviteCodeResult {
     if (!LoginLimiter.allowTry("invite-code:$me")) return InviteCodeResult.TOO_MANY_TRIES // $me -> gives the value of the variable me
     val hash = hashToken(cleanCode(typed_code))
     val now = LocalDateTime.now(ZoneOffset.UTC)
-    val row = InviteCodeRepository.find(hash, now) ?: return InviteCodeResult.WRONG_CODE
+    val row = InviteCodeRepository.findInviteCode(hash, now) ?: return InviteCodeResult.WRONG_CODE
     val supervised = if (row.ownerRole == OwnerRole.supervised) row.accountId else me
     val supervisor = if (row.ownerRole == OwnerRole.supervised) me else row.accountId
 

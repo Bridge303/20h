@@ -11,7 +11,7 @@ object InviteCodeRepository {
     private const val COLUMNS =
         "account_id, code_hash, owner_role, expires_at"
 
-    fun find(codeHash: String, current_time: LocalDateTime): InviteCodeRow? = DatabaseConnection.withConnection { conn ->
+    fun findInviteCode(codeHash: String, current_time: LocalDateTime): InviteCodeRow? = DatabaseConnection.withConnection { conn ->
         conn.prepareStatement("SELECT $COLUMNS FROM invite_code WHERE code_hash = ? AND expires_at > ?").use { st ->
             st.setString(1, codeHash)
             st.setObject(2, current_time)

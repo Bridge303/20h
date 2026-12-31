@@ -48,6 +48,6 @@ fun signUp(name: String, email: String, phone: String, password: String): UserSi
         UserSignUpResult.USER_SIGNUP_SUCCES
     } catch (e: SQLIntegrityConstraintViolationException) {
         // The database only allows each email once, also when two people sign up at the same moment
-        UserSignUpResult.EMAIL_ALREADY_TAKEN
+        UserSignUpResult.EMAIL_ALREADY_TAKEN //security vulnerability
     }
 }
