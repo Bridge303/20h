@@ -7,15 +7,27 @@ import Repository.OwnerRole
 import Security.LoginLimiter
 import Security.Session
 import Security.hashToken
+import io.ktor.server.application.InvalidBodyException
 import java.sql.SQLIntegrityConstraintViolationException
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
-fun createInviteCode(ownerRole: OwnerRole, session: Session): String {
-    val code = newCode()
-    val expiry = LocalDateTime.now(ZoneOffset.UTC).plusMinutes(15)
 
-    InviteCodeRepository.save(session.user_ID.toLong(), hashToken(code), ownerRole, expiry)
+fun createInviteCode(ownerRole: OwnerRole, session: Session, automaticRefresh: Boolean = false): String {
+    val code = newCode()
+    val me = session.user_ID.toLong()
+    val now = LocalDateTime.now(ZoneOffset.UTC)
+    val expiry = now.plusMinutes(15)
+
+    if (automaticRefresh) {
+        InviteCodeRepository.removeExpiredCodes(me, now)
+        InviteCodeRepository.shortenCodes(me, now.plusSeconds(10))
+    }
+    else {
+        InviteCodeRepository.removeAllCodes(me)
+    }
+
+    InviteCodeRepository.save(me, hashToken(code), ownerRole, expiry)
     return code
 }
 

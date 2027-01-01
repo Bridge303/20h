@@ -90,4 +90,4 @@ Without `DB_URL`, every test that needs MySQL is skipped and the run still looks
 
 ## Licence
 
-Apache License 2.0, see [LICENSE](LICENSE).
+All Rights Reserved, see [LICENSE](LICENSE).

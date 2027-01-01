@@ -133,5 +133,3 @@ Deleting an account also deletes its links and locations. Locations older than 3
 | Movement is not checked | A phone lying still for 20 hours looks fine as long as it keeps sending |
 | End-to-end encryption is planned, not built | The server needs readable coordinates today, so this changes the design |
 | `FamilyTree` exists only in memory | It has no table and is not connected to links |
-| Expired invite codes stay in the table | They don't work anymore, but nothing deletes them |
-| Making a new invite code doesn't stop the old one | Both work until they expire or are used |

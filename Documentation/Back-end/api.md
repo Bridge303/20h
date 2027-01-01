@@ -108,7 +108,7 @@ Login and password change each allow 5 tries per 15 minutes. A password needs 12
 
 | Function | Who may call it | Returns |
 | --- | --- | --- |
-| `createInviteCode(ownerRole, session)` | Anyone logged in | the plain code, valid for 15 minutes. Only its hash is saved |
+| `createInviteCode(ownerRole, session, automaticRefresh = false)` | Anyone logged in | the plain code, valid for 15 minutes. Only its hash is saved. Your older codes stop right away, or within 10 seconds if `automaticRefresh` is true |
 | `useInviteCode(typed_code, session)` | Anyone logged in, except the person who made the code | an `InviteCodeResult`, see below |
 | `acceptLink(supervisorId, supervisedId, session)` | The person who did not send the request | true if a request was accepted |
 | `removeLink(supervisorId, supervisedId, session)` | Either of the two people | true if a link or request was removed |

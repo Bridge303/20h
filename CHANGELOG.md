@@ -33,6 +33,7 @@
 - The database is called `20h` (it was `twentyh`).
 - Time columns use `DATETIME` in UTC.
 - A phone number is required.
+- Making a new invite code stops your older ones. After an automatic refresh they work for up to 10 more seconds.
 
 ### Removed
 
